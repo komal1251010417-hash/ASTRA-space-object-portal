@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+
+{% macro risk_badge(level) %}
+  {% if level == 'Critical' %}<span class="kp-badge kp-badge--critical">Critical</span>
+  {% elif level == 'High' %}<span class="kp-badge kp-badge--high">High</span>
+  {% elif level == 'Medium' %}<span class="kp-badge kp-badge--medium">Medium</span>
+  {% elif level == 'Low' %}<span class="kp-badge kp-badge--low">Low</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">Unassessed</span>{% endif %}
+{% endmacro %}
+
+{% macro event_status_badge(s) %}
+  {% if s == 'Predicted' %}<span class="kp-badge kp-badge--blue">Predicted</span>
+  {% elif s == 'Monitoring' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">Monitoring</span>
+  {% elif s == 'Mitigated' %}<span class="kp-badge kp-badge--success">Mitigated</span>
+  {% elif s == 'Passed' %}<span class="kp-badge kp-badge--secondary">Passed</span>
+  {% elif s == 'Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}Event #{{ ev.event_id }}{% endblock %}
+{% block page_title %}Event Detail{% endblock %}
+
+{% block content %}
+
+{# Critical Alert Banner #}
+{% if ev.risk_level == 'Critical' %}
+<div style="background:rgba(255,77,90,.12);border:1px solid var(--critical);border-radius:8px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:12px;">
+  <i class="bi bi-exclamation-octagon-fill" style="color:var(--critical);font-size:1.3rem;flex-shrink:0;"></i>
+  <div>
+    <span style="color:var(--critical);font-weight:700;font-size:.9rem;text-transform:uppercase;letter-spacing:.06em;">CRITICAL CONJUNCTION</span>
+    <span style="color:#F1F5F9;font-size:.85rem;margin-left:10px;">— Immediate action may be required</span>
+  </div>
+</div>
+{% endif %}
+
+{# Page Header #}
+<div class="kp-page-header" style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+  <div>
+    <h1 class="kp-page-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <i class="bi bi-exclamation-triangle-fill" style="color:var(--warning);"></i>
+      Event #{{ ev.event_id }}: <span class="kp-mono">{{ ev.primary_code }} / {{ ev.secondary_code }}</span>
+      {{ risk_badge(ev.risk_level) }}
+      {{ event_status_badge(ev.event_status) }}
+    </h1>
+    <p class="kp-page-sub">Conjunction event details, risk assessments and maneuver history</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('assessments.add', event_id=ev.event_id) }}" class="kp-btn kp-btn--secondary">
+      <i class="bi bi-clipboard-data"></i> Add Assessment
+    </a>
+    <a href="{{ url_for('maneuvers.add') }}?event_id={{ ev.event_id }}" class="kp-btn kp-btn--primary">
+      <i class="bi bi-arrow-repeat"></i> Plan Maneuver
+    </a>
+  </div>
+</div>
+
+{# 3-column top grid #}
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:24px;">
+
+  {# Col 1: Event Information #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-info-circle" style="color:var(--cyan);margin-right:6px;"></i>Event Information</span>
+    </div>
+    <div class="kp-card-body">
+      <table style="width:100%;border-collapse:collapse;font-size:.82rem;">
+        <tr>
+          <td style="color:var(--text-muted);padding:5px 0;width:50%;">TCA (UTC)</td>
+          <td class="kp-mono" style="color:#F1F5F9;font-size:.8rem;">{{ ev.predicted_tca or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:5px 0;">Miss Distance</td>
+          <td>
+            {% if ev.miss_distance_km is not none %}
+              {% if ev.miss_distance_km < 1 %}
+                <span style="color:var(--critical);font-weight:600;" class="kp-mono">{{ "%.3f"|format(ev.miss_distance_km) }} km</span>
+              {% elif ev.miss_distance_km < 10 %}
+                <span style="color:var(--warning);font-weight:600;" class="kp-mono">{{ "%.3f"|format(ev.miss_distance_km) }} km</span>
+              {% else %}
+                <span style="color:var(--success);" class="kp-mono">{{ "%.3f"|format(ev.miss_distance_km) }} km</span>
+              {% endif %}
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:5px 0;">Rel. Velocity</td>
+          <td class="kp-mono" style="color:#F1F5F9;font-size:.8rem;">
+            {{ "%.4f"|format(ev.relative_velocity_kmps) if ev.relative_velocity_kmps is not none else '—' }} km/s
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:5px 0;">Detected At</td>
+          <td class="kp-mono" style="color:#F1F5F9;font-size:.78rem;">{{ ev.detected_at or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:5px 0;">Status</td>
+          <td>{{ event_status_badge(ev.event_status) }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  {# Col 2: Latest Risk Assessment #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-graph-up" style="color:var(--cyan);margin-right:6px;"></i>Latest Risk Assessment</span>
+    </div>
+    <div class="kp-card-body">
+      {% if ev.risk_score is not none %}
+        <div style="text-align:center;padding:10px 0 16px;">
+          <div style="font-size:2.8rem;font-weight:800;color:{% if ev.risk_score >= 75 %}var(--critical){% elif ev.risk_score >= 50 %}var(--warning){% elif ev.risk_score >= 25 %}var(--cyan){% else %}var(--success){% endif %};" class="kp-mono">
+            {{ "%.1f"|format(ev.risk_score) }}
+          </div>
+          <div style="margin-top:4px;">{{ risk_badge(ev.risk_level) }}</div>
+          {% if ev.assessed_at %}<div style="font-size:.7rem;color:var(--text-muted);margin-top:4px;">As of {{ ev.assessed_at }}</div>{% endif %}
+        </div>
+        <div class="kp-divider"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+          {% for label, val in [('Distance Score', ev.distance_score), ('Velocity Score', ev.velocity_score), ('Time Score', ev.time_score)] %}
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:.74rem;margin-bottom:3px;">
+              <span style="color:var(--text-muted);">{{ label }}</span>
+              <span class="kp-mono" style="color:#F1F5F9;">{{ "%.1f"|format(val) if val is not none else '—' }}</span>
+            </div>
+            <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+              <div style="width:{{ val if val is not none else 0 }}%;height:100%;background:var(--cyan);border-radius:2px;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="text-align:center;padding:30px 0;color:var(--text-muted);">
+          <i class="bi bi-clipboard-x" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+          No assessment recorded yet.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Col 3: Status Update #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-pencil-square" style="color:var(--cyan);margin-right:6px;"></i>Update Status</span>
+    </div>
+    <div class="kp-card-body">
+      <form method="POST" action="{{ url_for('events.update_status', event_id=ev.event_id) }}">
+        <div class="kp-form-group">
+          <label class="kp-form-label">New Status</label>
+          <select name="event_status" class="kp-select" style="width:100%;">
+            {% for s in event_statuses %}
+              <option value="{{ s }}" {% if s == ev.event_status %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="kp-btn kp-btn--primary" style="width:100%;margin-top:8px;">
+          <i class="bi bi-check-lg"></i> Update Status
+        </button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+{# Assessments History #}
+<div class="kp-card" style="margin-bottom:24px;">
+  <div class="kp-card-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <span class="kp-card-title"><i class="bi bi-clipboard-data" style="color:var(--cyan);margin-right:6px;"></i>Assessment History</span>
+    <a href="{{ url_for('assessments.add', event_id=ev.event_id) }}" class="kp-btn kp-btn--secondary kp-btn--sm">
+      <i class="bi bi-plus"></i> Add Assessment
+    </a>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if assessments %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Miss Dist (km)</th>
+            <th>Velocity (km/s)</th>
+            <th>Hrs to TCA</th>
+            <th>Dist Score</th>
+            <th>Vel Score</th>
+            <th>Time Score</th>
+            <th>Risk Score</th>
+            <th>Risk Level</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in assessments %}
+          <tr>
+            <td class="kp-mono" style="font-size:.78rem;white-space:nowrap;">{{ a.assessed_at or '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.3f"|format(a.miss_distance_km) if a.miss_distance_km is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.4f"|format(a.relative_velocity_kmps) if a.relative_velocity_kmps is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.1f"|format(a.hours_to_tca) if a.hours_to_tca is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.1f"|format(a.distance_score) if a.distance_score is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.1f"|format(a.velocity_score) if a.velocity_score is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.1f"|format(a.time_score) if a.time_score is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;font-weight:600;color:{% if a.risk_score and a.risk_score >= 75 %}var(--critical){% elif a.risk_score and a.risk_score >= 50 %}var(--warning){% else %}var(--cyan){% endif %};">
+              {{ "%.1f"|format(a.risk_score) if a.risk_score is not none else '—' }}
+            </td>
+            <td>{{ risk_badge(a.risk_level) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:32px;color:var(--text-muted);font-size:.85rem;">
+      <i class="bi bi-clipboard-x" style="display:block;font-size:1.8rem;margin-bottom:8px;"></i>
+      No assessments recorded for this event.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# Avoidance Maneuvers #}
+<div class="kp-card">
+  <div class="kp-card-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <span class="kp-card-title"><i class="bi bi-arrow-repeat" style="color:var(--cyan);margin-right:6px;"></i>Avoidance Maneuvers</span>
+    <a href="{{ url_for('maneuvers.add') }}?event_id={{ ev.event_id }}" class="kp-btn kp-btn--secondary kp-btn--sm">
+      <i class="bi bi-plus"></i> Plan Maneuver
+    </a>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if maneuvers %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Object</th>
+            <th>Planned At</th>
+            <th>ΔV (m/s)</th>
+            <th>Fuel (kg)</th>
+            <th>New Miss (km)</th>
+            <th>Status</th>
+            <th>Outcome</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in maneuvers %}
+          <tr>
+            <td>
+              <a href="{{ url_for('maneuvers.detail', maneuver_id=m.maneuver_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-size:.8rem;">#{{ m.maneuver_id }}</a>
+            </td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ m.object_code or '—' }}</td>
+            <td class="kp-mono" style="font-size:.78rem;white-space:nowrap;">{{ m.planned_at or '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.2f"|format(m.delta_v_mps) if m.delta_v_mps is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.2f"|format(m.fuel_used_kg) if m.fuel_used_kg is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.3f"|format(m.new_miss_distance_km) if m.new_miss_distance_km is not none else '—' }}</td>
+            <td>
+              {% if m.maneuver_status == 'Planned' %}<span class="kp-badge kp-badge--secondary">Planned</span>
+              {% elif m.maneuver_status == 'Approved' %}<span class="kp-badge kp-badge--blue">Approved</span>
+              {% elif m.maneuver_status == 'Executed' %}<span class="kp-badge kp-badge--success">Executed</span>
+              {% elif m.maneuver_status == 'Failed' %}<span class="kp-badge kp-badge--critical">Failed</span>
+              {% elif m.maneuver_status == 'Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+              {% else %}<span class="kp-badge kp-badge--secondary">{{ m.maneuver_status }}</span>{% endif %}
+            </td>
+            <td>
+              {% if m.outcome %}<span class="kp-badge kp-badge--info">{{ m.outcome }}</span>{% else %}<span class="kp-text-muted">—</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:32px;color:var(--text-muted);font-size:.85rem;">
+      <i class="bi bi-arrow-repeat" style="display:block;font-size:1.8rem;margin-bottom:8px;opacity:.5;"></i>
+      No maneuvers planned for this event.
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

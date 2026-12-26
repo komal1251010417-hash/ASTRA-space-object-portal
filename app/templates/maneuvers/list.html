@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% macro man_status(s) %}
+  {% if s=='Planned' %}<span class="kp-badge kp-badge--secondary">Planned</span>
+  {% elif s=='Approved' %}<span class="kp-badge kp-badge--blue">Approved</span>
+  {% elif s=='Executed' %}<span class="kp-badge kp-badge--success">Executed</span>
+  {% elif s=='Failed' %}<span class="kp-badge kp-badge--critical">Failed</span>
+  {% elif s=='Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}Avoidance Maneuvers{% endblock %}
+{% block page_title %}Maneuvers{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title">
+      <i class="bi bi-arrow-repeat" style="color:var(--cyan);"></i>
+      Avoidance Maneuvers
+      <span class="kp-badge kp-badge--secondary" style="font-size:.78rem;font-weight:600;">{{ maneuvers|length }}</span>
+    </h1>
+    <p class="kp-page-sub">Plan and track orbital avoidance maneuvers</p>
+  </div>
+  <a href="{{ url_for('maneuvers.add') }}" class="kp-btn kp-btn--primary">
+    <i class="bi bi-plus-lg"></i> Plan Manoeuvre
+  </a>
+</div>
+
+{# Filter Bar #}
+<form method="GET" action="{{ url_for('maneuvers.list') }}" class="kp-filter-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+  <select name="status" class="kp-select" style="min-width:160px;" onchange="this.form.submit()">
+    <option value="">All Statuses</option>
+    {% for s in maneuver_statuses %}
+      <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  {% if status_filter %}
+  <a href="{{ url_for('maneuvers.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-x-lg"></i> Clear
+  </a>
+  {% endif %}
+</form>
+
+{% if maneuvers %}
+<div class="kp-card">
+  <div class="kp-card-body" style="padding:0;">
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Object</th>
+            <th>Event</th>
+            <th>Planned At</th>
+            <th>ΔV (m/s)</th>
+            <th>Fuel (kg)</th>
+            <th>New Miss (km)</th>
+            <th>Status</th>
+            <th>Outcome</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in maneuvers %}
+          <tr>
+            <td>
+              <a href="{{ url_for('maneuvers.detail', man_id=m.maneuver_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-weight:600;font-size:.82rem;">#{{ m.maneuver_id }}</a>
+            </td>
+            <td>
+              <a href="{{ url_for('objects.detail', obj_id=m.object_id) }}" class="kp-mono" style="color:#F1F5F9;text-decoration:none;font-size:.82rem;">
+                {{ m.object_code or '—' }}
+              </a>
+            </td>
+            <td>
+              {% if m.event_id %}
+                <a href="{{ url_for('events.detail', event_id=m.event_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-size:.8rem;">#{{ m.event_id }}</a>
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="kp-mono" style="font-size:.78rem;white-space:nowrap;">{{ m.planned_at or '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.2f"|format(m.delta_v_mps) if m.delta_v_mps is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ "%.2f"|format(m.fuel_used_kg) if m.fuel_used_kg is not none else '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">
+              {% if m.new_miss_distance_km is not none %}
+                <span style="color:{% if m.new_miss_distance_km < 1 %}var(--critical){% elif m.new_miss_distance_km < 10 %}var(--warning){% else %}var(--success){% endif %};">
+                  {{ "%.3f"|format(m.new_miss_distance_km) }}
+                </span>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ man_status(m.maneuver_status) }}</td>
+            <td>
+              {% if m.outcome %}
+                <span class="kp-badge kp-badge--info">{{ m.outcome }}</span>
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('maneuvers.detail', man_id=m.maneuver_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+                <i class="bi bi-eye"></i> View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="kp-card" style="text-align:center;padding:60px 24px;">
+  <div class="kp-card-body">
+    <i class="bi bi-arrow-repeat" style="font-size:3rem;color:var(--text-muted);display:block;margin-bottom:12px;opacity:.5;"></i>
+    <p class="kp-section-title" style="margin-bottom:6px;">No Maneuvers Found</p>
+    <p class="kp-text-muted" style="margin-bottom:20px;">
+      {% if status_filter %}No maneuvers match the selected status.
+      {% else %}No avoidance maneuvers have been planned yet.{% endif %}
+    </p>
+    {% if status_filter %}
+      <a href="{{ url_for('maneuvers.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">Clear Filter</a>
+    {% else %}
+      <a href="{{ url_for('maneuvers.add') }}" class="kp-btn kp-btn--primary">
+        <i class="bi bi-plus-lg"></i> Plan First Manoeuvre
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

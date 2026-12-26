@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Assessments — Event #{{ ev.event_id }}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{{ url_for('events.list') }}">Events</a></li>
+    <li class="breadcrumb-item"><a href="{{ url_for('events.detail', event_id=ev.event_id) }}">Event #{{ ev.event_id }}</a></li>
+    <li class="breadcrumb-item active">Assessments</li>
+  </ol>
+</nav>
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <h2 class="mb-0">Risk Assessments</h2>
+    <small class="text-muted">
+      Event #{{ ev.event_id }} &middot;
+      {{ ev.primary_code }} vs {{ ev.secondary_code }} &middot;
+      TCA {{ ev.predicted_tca | dt }}
+    </small>
+  </div>
+  <a href="{{ url_for('assessments.add', event_id=ev.event_id) }}" class="btn btn-sm btn-primary">
+    <i class="bi bi-plus-circle me-1"></i>Run New Assessment
+  </a>
+</div>
+
+<!-- Current risk summary -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-3">
+    <div class="card text-center py-2">
+      <div class="text-muted small">Miss Distance</div>
+      <div class="fs-5 fw-bold text-info">{{ ev.miss_distance_km | num }} km</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-2">
+      <div class="text-muted small">Rel. Velocity</div>
+      <div class="fs-5 fw-bold text-info">{{ ev.relative_velocity_kmps | num }} km/s</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-2">
+      <div class="text-muted small">Risk Score</div>
+      <div class="fs-5 fw-bold text-warning">{{ ev.risk_score | num }}</div>
+    </div>
+  </div>
+  <div class="col-sm-3">
+    <div class="card text-center py-2">
+      <div class="text-muted small">Risk Level</div>
+      <div class="fs-5 fw-bold">
+        {% if ev.risk_level == 'Critical' %}<span class="badge bg-danger fs-6">{{ ev.risk_level }}</span>
+        {% elif ev.risk_level == 'High' %}<span class="badge bg-warning text-dark fs-6">{{ ev.risk_level }}</span>
+        {% elif ev.risk_level == 'Medium' %}<span class="badge bg-info text-dark fs-6">{{ ev.risk_level }}</span>
+        {% elif ev.risk_level == 'Low' %}<span class="badge bg-success fs-6">{{ ev.risk_level }}</span>
+        {% else %}<span class="badge bg-secondary fs-6">{{ ev.risk_level or '—' }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-dark table-striped table-hover table-sm mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Assessed At</th>
+            <th>Miss Dist (km)</th>
+            <th>Velocity (km/s)</th>
+            <th>Hours to TCA</th>
+            <th>Dist Score</th>
+            <th>Vel Score</th>
+            <th>Time Score</th>
+            <th>Risk Score</th>
+            <th>Risk Level</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if assessments %}
+            {% for a in assessments %}
+            <tr>
+              <td>{{ a.assessment_id }}</td>
+              <td>{{ a.assessed_at | dt }}</td>
+              <td>{{ a.miss_distance_km | num }}</td>
+              <td>{{ a.relative_velocity_kmps | num }}</td>
+              <td>{{ a.hours_to_tca | num(1) }}</td>
+              <td>{{ a.distance_score | num }}</td>
+              <td>{{ a.velocity_score | num }}</td>
+              <td>{{ a.time_score | num }}</td>
+              <td><strong>{{ a.risk_score | num }}</strong></td>
+              <td>
+                {% if a.risk_level == 'Critical' %}<span class="badge bg-danger">{{ a.risk_level }}</span>
+                {% elif a.risk_level == 'High' %}<span class="badge bg-warning text-dark">{{ a.risk_level }}</span>
+                {% elif a.risk_level == 'Medium' %}<span class="badge bg-info text-dark">{{ a.risk_level }}</span>
+                {% elif a.risk_level == 'Low' %}<span class="badge bg-success">{{ a.risk_level }}</span>
+                {% else %}<span class="badge bg-secondary">{{ a.risk_level or '—' }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="10" class="text-muted text-center py-3">No assessments yet — run one above.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+
+{% macro man_status(s) %}
+  {% if s=='Planned' %}<span class="kp-badge kp-badge--secondary">Planned</span>
+  {% elif s=='Approved' %}<span class="kp-badge kp-badge--blue">Approved</span>
+  {% elif s=='Executed' %}<span class="kp-badge kp-badge--success">Executed</span>
+  {% elif s=='Failed' %}<span class="kp-badge kp-badge--critical">Failed</span>
+  {% elif s=='Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}Maneuver #{{ man.maneuver_id }}{% endblock %}
+{% block page_title %}Maneuver Detail{% endblock %}
+
+{% block content %}
+
+{# Page Header #}
+<div class="kp-page-header" style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+  <div>
+    <h1 class="kp-page-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <i class="bi bi-arrow-repeat" style="color:var(--cyan);"></i>
+      Maneuver #{{ man.maneuver_id }}
+      {{ man_status(man.maneuver_status) }}
+    </h1>
+    <p class="kp-page-sub">Avoidance maneuver details and status management</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if man.object_id %}
+      <a href="{{ url_for('objects.detail', obj_id=man.object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+        <i class="bi bi-circle-half"></i> {{ man.object_code or 'Object' }}
+      </a>
+    {% endif %}
+    {% if man.event_id %}
+      <a href="{{ url_for('events.detail', event_id=man.event_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+        <i class="bi bi-exclamation-triangle"></i> Event #{{ man.event_id }}
+      </a>
+    {% endif %}
+    <a href="{{ url_for('maneuvers.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="bi bi-arrow-left"></i> Back
+    </a>
+  </div>
+</div>
+
+{# 2-column grid #}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+
+  {# Col 1: Maneuver Details #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-info-circle" style="color:var(--cyan);margin-right:6px;"></i>Maneuver Details</span>
+    </div>
+    <div class="kp-card-body">
+      <table style="width:100%;border-collapse:collapse;font-size:.82rem;">
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;width:45%;">Object</td>
+          <td>
+            {% if man.object_id %}
+              <a href="{{ url_for('objects.detail', obj_id=man.object_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-size:.82rem;">
+                {{ man.object_code or '—' }}
+              </a>
+              {% if man.object_name %}<span style="color:var(--text-muted);font-size:.78rem;margin-left:6px;">{{ man.object_name }}</span>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Object Type</td>
+          <td class="kp-mono" style="font-size:.8rem;">{{ man.object_type or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Related Event</td>
+          <td>
+            {% if man.event_id %}
+              <a href="{{ url_for('events.detail', event_id=man.event_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-size:.82rem;">#{{ man.event_id }}</a>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Planned At</td>
+          <td class="kp-mono" style="font-size:.78rem;">{{ man.planned_at or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">ΔV (m/s)</td>
+          <td class="kp-mono" style="font-size:.82rem;font-weight:600;color:var(--cyan);">
+            {{ "%.4f"|format(man.delta_v_mps) if man.delta_v_mps is not none else '—' }}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Fuel Used (kg)</td>
+          <td class="kp-mono" style="font-size:.82rem;">
+            {{ "%.2f"|format(man.fuel_used_kg) if man.fuel_used_kg is not none else '—' }}
+          </td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">New Miss Dist (km)</td>
+          <td>
+            {% if man.new_miss_distance_km is not none %}
+              <span class="kp-mono" style="font-size:.82rem;font-weight:600;color:{% if man.new_miss_distance_km < 1 %}var(--critical){% elif man.new_miss_distance_km < 10 %}var(--warning){% else %}var(--success){% endif %};">
+                {{ "%.3f"|format(man.new_miss_distance_km) }}
+              </span>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+        {% if man.outcome %}
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Outcome</td>
+          <td><span class="kp-badge kp-badge--info">{{ man.outcome }}</span></td>
+        </tr>
+        {% endif %}
+        {% if man.remarks %}
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;vertical-align:top;">Remarks</td>
+          <td style="font-size:.8rem;color:#F1F5F9;line-height:1.5;">{{ man.remarks }}</td>
+        </tr>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+
+  {# Col 2: Status Update #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-pencil-square" style="color:var(--cyan);margin-right:6px;"></i>Update Status</span>
+    </div>
+    <div class="kp-card-body">
+      <form method="POST" action="{{ url_for('maneuvers.edit_status', man_id=man.maneuver_id) }}">
+        <div class="kp-form-group">
+          <label class="kp-form-label">Maneuver Status</label>
+          <select name="maneuver_status" class="kp-select" style="width:100%;">
+            {% for s in maneuver_statuses %}
+              <option value="{{ s }}" {% if s == man.maneuver_status %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="kp-btn kp-btn--primary" style="width:100%;margin-top:8px;">
+          <i class="bi bi-check-lg"></i> Update Status
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{# Related Event Info #}
+{% if man.event_id %}
+<div class="kp-card">
+  <div class="kp-card-header">
+    <span class="kp-card-title"><i class="bi bi-exclamation-triangle" style="color:var(--warning);margin-right:6px;"></i>Related Event Information</span>
+  </div>
+  <div class="kp-card-body">
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px;">
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Predicted TCA</span>
+        <div class="kp-mono" style="color:#F1F5F9;font-size:.82rem;margin-top:4px;">{{ man.predicted_tca or '—' }}</div>
+      </div>
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Event Status</span>
+        <div style="margin-top:4px;">
+          {% if man.event_status == 'Predicted' %}<span class="kp-badge kp-badge--blue">Predicted</span>
+          {% elif man.event_status == 'Monitoring' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">Monitoring</span>
+          {% elif man.event_status == 'Mitigated' %}<span class="kp-badge kp-badge--success">Mitigated</span>
+          {% elif man.event_status == 'Passed' %}<span class="kp-badge kp-badge--secondary">Passed</span>
+          {% elif man.event_status == 'Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+          {% else %}<span class="kp-badge kp-badge--secondary">{{ man.event_status or '—' }}</span>{% endif %}
+        </div>
+      </div>
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Current Miss Dist</span>
+        <div style="margin-top:4px;">
+          {% if man.miss_distance_km is not none %}
+            <span class="kp-mono" style="font-size:.82rem;font-weight:600;color:{% if man.miss_distance_km < 1 %}var(--critical){% elif man.miss_distance_km < 10 %}var(--warning){% else %}var(--success){% endif %};">
+              {{ "%.3f"|format(man.miss_distance_km) }} km
+            </span>
+          {% else %}—{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

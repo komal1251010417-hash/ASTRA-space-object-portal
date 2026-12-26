@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+
+{% block title %}Space Objects — KEPLER{% endblock %}
+
+{% block page_title %}Space Objects{% endblock %}
+
+{% macro status_badge(s) %}
+  {% if s == 'In Orbit' %}<span class="kp-badge kp-badge--success">In Orbit</span>
+  {% elif s == 'Decayed' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.1);">Decayed</span>
+  {% elif s == 'Deorbited' %}<span class="kp-badge kp-badge--info">Deorbited</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s or '—' }}</span>{% endif %}
+{% endmacro %}
+
+{% macro type_badge(t) %}
+  {% if t == 'Active Satellite' %}<span class="kp-badge kp-badge--success">{{ t }}</span>
+  {% elif t == 'Debris' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">{{ t }}</span>
+  {% elif t == 'Rocket Body' %}<span class="kp-badge kp-badge--blue">{{ t }}</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ t or '—' }}</span>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<div class="kp-page-header">
+  <div>
+    <h1 class="kp-page-title">
+      Space Objects
+      <span class="kp-badge kp-badge--info" style="font-size:.75rem;vertical-align:middle;margin-left:8px;">
+        {{ objects | length }}
+      </span>
+    </h1>
+    <p class="kp-page-sub">Catalog of tracked orbital objects — satellites, rocket bodies &amp; debris</p>
+  </div>
+  <div>
+    <a href="{{ url_for('objects.add') }}" class="kp-btn kp-btn--primary">
+      <i class="fa-solid fa-plus"></i> Register Object
+    </a>
+  </div>
+</div>
+
+{# ── Filter bar ─────────────────────────────────────────────────────────── #}
+<form method="GET" action="{{ url_for('objects.list') }}" class="kp-filter-bar" style="margin-bottom:1.5rem;">
+  <input
+    type="text"
+    name="q"
+    class="kp-input"
+    placeholder="Search by name or code…"
+    value="{{ q or '' }}"
+    style="min-width:220px;"
+  >
+
+  <select name="type" class="kp-select">
+    <option value="">All Types</option>
+    {% for ot in object_types %}
+      <option value="{{ ot }}" {% if type_filter == ot %}selected{% endif %}>{{ ot }}</option>
+    {% endfor %}
+  </select>
+
+  <select name="status" class="kp-select">
+    <option value="">All Statuses</option>
+    {% for st in statuses %}
+      <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+    {% endfor %}
+  </select>
+
+  <button type="submit" class="kp-btn kp-btn--primary kp-btn--sm">
+    <i class="fa-solid fa-filter"></i> Filter
+  </button>
+
+  {% if q or type_filter or status_filter %}
+    <a href="{{ url_for('objects.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="fa-solid fa-xmark"></i> Clear
+    </a>
+  {% endif %}
+</form>
+
+{# ── Results table ───────────────────────────────────────────────────────── #}
+{% if objects %}
+<div class="kp-card">
+  <div class="kp-card-body" style="padding:0;">
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Operator</th>
+            <th>Country</th>
+            <th>Launch Date</th>
+            <th>Mass (kg)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for obj in objects %}
+          <tr>
+            <td>
+              <a href="{{ url_for('objects.detail', obj_id=obj.object_id) }}"
+                 class="kp-mono kp-text-cyan"
+                 style="text-decoration:none;font-weight:600;">
+                {{ obj.object_code }}
+              </a>
+            </td>
+            <td style="color:#F1F5F9;font-weight:500;">{{ obj.object_name or '—' }}</td>
+            <td>{{ type_badge(obj.object_type) }}</td>
+            <td>{{ status_badge(obj.status) }}</td>
+            <td class="kp-text-muted">{{ obj.operator_name or '—' }}</td>
+            <td class="kp-text-muted">{{ obj.country or '—' }}</td>
+            <td class="kp-text-muted">{{ obj.launch_date | d if obj.launch_date else '—' }}</td>
+            <td class="kp-mono" style="text-align:right;">
+              {% if obj.mass_kg is not none and obj.mass_kg != '' %}
+                {{ obj.mass_kg | num }}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <a href="{{ url_for('objects.detail', obj_id=obj.object_id) }}"
+                   class="kp-btn kp-btn--ghost kp-btn--sm">
+                  <i class="fa-solid fa-eye"></i> View
+                </a>
+                <a href="{{ url_for('objects.edit', obj_id=obj.object_id) }}"
+                   class="kp-btn kp-btn--secondary kp-btn--sm">
+                  <i class="fa-solid fa-pen"></i> Edit
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<p class="kp-text-muted" style="font-size:.72rem;margin-top:.75rem;text-align:right;">
+  {% if AS_OF %}Data as of {{ AS_OF }}{% endif %}
+  &nbsp;·&nbsp; {{ objects | length }} object{{ 's' if objects | length != 1 }}
+</p>
+
+{% else %}
+{# ── Empty state ─────────────────────────────────────────────────────────── #}
+<div class="kp-card">
+  <div class="kp-card-body" style="padding:4rem 2rem;text-align:center;">
+    <i class="fa-solid fa-satellite" style="font-size:3rem;color:var(--cyan);opacity:.35;margin-bottom:1rem;display:block;"></i>
+    <h3 style="color:var(--text-primary);margin-bottom:.5rem;">No objects found</h3>
+    <p class="kp-text-muted" style="margin-bottom:1.5rem;">
+      {% if q or type_filter or status_filter %}
+        No objects match your current filters. Try adjusting your search criteria.
+      {% else %}
+        No space objects have been registered yet.
+      {% endif %}
+    </p>
+    {% if q or type_filter or status_filter %}
+      <a href="{{ url_for('objects.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+        <i class="fa-solid fa-xmark"></i> Clear filters
+      </a>
+    {% else %}
+      <a href="{{ url_for('objects.add') }}" class="kp-btn kp-btn--primary">
+        <i class="fa-solid fa-plus"></i> Register First Object
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

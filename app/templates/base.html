@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}KEPLER{% endblock %} — KEPLER Space Operations</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+<aside id="kepler-sidebar">
+  <div class="kp-logo-area">
+    <a href="{{ url_for('landing.index') }}" class="kp-logo-link">
+      <i class="bi bi-circle-half kp-logo-icon"></i>
+      <div>
+        <span class="kp-logo-text">KEPLER</span>
+        <span class="kp-logo-sub">SPACE OPERATIONS</span>
+      </div>
+    </a>
+    <button id="sidebar-collapse-btn" title="Collapse sidebar">
+      <i class="bi bi-layout-sidebar-reverse"></i>
+    </button>
+  </div>
+
+  <nav class="kp-nav">
+    <div class="kp-nav-section">Navigation</div>
+    <a href="{{ url_for('dashboard.index') }}" class="kp-nav-link {% if active_page=='dashboard' %}active{% endif %}">
+      <i class="bi bi-grid-1x2-fill"></i><span>Overview</span>
+    </a>
+    <a href="{{ url_for('objects.list') }}" class="kp-nav-link {% if active_page=='objects' %}active{% endif %}">
+      <i class="bi bi-circle-half"></i><span>Space Objects</span>
+    </a>
+    <a href="{{ url_for('events.list') }}" class="kp-nav-link {% if active_page=='events' %}active{% endif %}">
+      <i class="bi bi-exclamation-triangle-fill"></i><span>Conjunctions</span>
+    </a>
+    <a href="{{ url_for('maneuvers.list') }}" class="kp-nav-link {% if active_page=='maneuvers' %}active{% endif %}">
+      <i class="bi bi-arrow-repeat"></i><span>Maneuvers</span>
+    </a>
+    <a href="{{ url_for('missions.list') }}" class="kp-nav-link {% if active_page=='missions' %}active{% endif %}">
+      <i class="bi bi-rocket-takeoff-fill"></i><span>Missions</span>
+    </a>
+    <a href="{{ url_for('operators.list') }}" class="kp-nav-link {% if active_page=='operators' %}active{% endif %}">
+      <i class="bi bi-building"></i><span>Operators</span>
+    </a>
+    <div class="kp-divider"></div>
+    <div class="kp-nav-section">Data</div>
+    <a href="{{ url_for('objects.list') }}?tab=orbits" class="kp-nav-link {% if active_page=='orbits' %}active{% endif %}">
+      <i class="bi bi-bezier2"></i><span>Orbits</span>
+    </a>
+    <a href="{{ url_for('objects.list') }}?tab=observations" class="kp-nav-link {% if active_page=='observations' %}active{% endif %}">
+      <i class="bi bi-binoculars-fill"></i><span>Observations</span>
+    </a>
+  </nav>
+
+  <div class="kp-op-context">
+    <div class="kp-op-row">
+      <span>Reference Date</span>
+      <span class="kp-text-cyan" style="font-family:monospace;font-size:.7rem;">{{ AS_OF }}</span>
+    </div>
+    <div class="kp-op-row"><span>Mode</span><span>Simulated</span></div>
+    <div class="kp-op-row"><span>Data Source</span><span>Project Data</span></div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:6px;">
+      <span class="kp-dot kp-dot--low" style="animation:pulse-dot 2s infinite;"></span>
+      <span style="font-size:.7rem;color:#10CFA0;font-weight:500;">Systems Online</span>
+    </div>
+  </div>
+</aside>
+
+<div class="kp-sidebar-overlay" id="sidebar-overlay"></div>
+
+<header id="kepler-header">
+  <div class="kp-header-left">
+    <button id="sidebar-toggle" title="Toggle sidebar">
+      <i class="bi bi-list"></i>
+    </button>
+    <span class="kp-header-title">{% block page_title %}KEPLER{% endblock %}</span>
+  </div>
+  <div class="kp-header-search">
+    <i class="bi bi-search kp-header-search-icon"></i>
+    <input type="text" placeholder="Search objects, missions, operators…" id="global-search" autocomplete="off">
+    <span class="kp-header-search-kbd">⌘K</span>
+  </div>
+  <div class="kp-header-right">
+    <div class="kp-sys-health">
+      <span class="kp-dot kp-dot--low" style="animation:pulse-dot 2s infinite;"></span>
+      <span>All Systems Nominal</span>
+    </div>
+    <div class="kp-header-sync">
+      <i class="bi bi-clock" style="font-size:.72rem;"></i>
+      <span id="header-time" style="font-family:monospace;"></span>
+    </div>
+    <button class="kp-btn kp-btn--ghost" style="padding:6px 8px;" title="Notifications">
+      <i class="bi bi-bell" style="font-size:.9rem;"></i>
+    </button>
+    <div class="kp-user-pill">
+      <div class="kp-user-avatar">KA</div>
+      <div>
+        <div style="font-size:.73rem;font-weight:600;color:#F1F5F9;line-height:1.3;">KEPLER Admin</div>
+        <div style="font-size:.62rem;color:#94A3B8;line-height:1.3;">Flight Operator</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div id="kepler-flash" style="position:fixed;top:64px;right:16px;z-index:300;display:flex;flex-direction:column;gap:6px;max-width:360px;min-width:280px;">
+    {% for cat, msg in messages %}
+    <div class="kp-flash kp-flash--{{ 'error' if cat == 'danger' else cat }}" style="display:flex;align-items:flex-start;gap:8px;animation:fadeIn .3s ease;">
+      <i class="bi {% if cat=='success' %}bi-check-circle{% elif cat in ('error','danger') %}bi-exclamation-circle{% else %}bi-info-circle{% endif %}" style="margin-top:1px;flex-shrink:0;"></i>
+      <span style="flex:1;font-size:.82rem;">{{ msg }}</span>
+      <button onclick="this.parentElement.remove()" style="background:none;border:none;color:inherit;cursor:pointer;padding:0 2px;font-size:1rem;line-height:1;opacity:.6;flex-shrink:0;">&times;</button>
+    </div>
+    {% endfor %}
+  </div>
+  <script>
+    setTimeout(function(){
+      var f=document.getElementById('kepler-flash');
+      if(f){f.style.transition='opacity .5s';f.style.opacity='0';setTimeout(function(){if(f)f.remove();},500);}
+    },5000);
+  </script>
+  {% endif %}
+{% endwith %}
+
+<main id="kepler-main">
+  {% block content %}{% endblock %}
+</main>
+
+<script>
+(function(){
+  function pad(n){return n<10?'0'+n:n;}
+  function tick(){
+    var d=new Date();
+    var t=pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds())+' UTC';
+    var el=document.getElementById('header-time');
+    if(el) el.textContent=t;
+  }
+  setInterval(tick,1000); tick();
+
+  var sidebar=document.getElementById('kepler-sidebar');
+  var overlay=document.getElementById('sidebar-overlay');
+  var main=document.getElementById('kepler-main');
+  var hdr=document.getElementById('kepler-header');
+  var collapsed=false;
+
+  function isMobile(){ return window.innerWidth<=768; }
+
+  function openMobile(){
+    sidebar.classList.add('mobile-open');
+    overlay.style.display='block';
+  }
+  function closeMobile(){
+    sidebar.classList.remove('mobile-open');
+    overlay.style.display='none';
+  }
+  function toggleDesktop(){
+    collapsed=!collapsed;
+    sidebar.classList.toggle('collapsed',collapsed);
+    if(main) main.classList.toggle('sidebar-collapsed',collapsed);
+    if(hdr) hdr.classList.toggle('sidebar-collapsed',collapsed);
+  }
+
+  var toggle=document.getElementById('sidebar-toggle');
+  var collapseBtn=document.getElementById('sidebar-collapse-btn');
+  if(toggle) toggle.addEventListener('click',function(){
+    if(isMobile()){ sidebar.classList.contains('mobile-open')?closeMobile():openMobile(); }
+    else { toggleDesktop(); }
+  });
+  if(collapseBtn) collapseBtn.addEventListener('click',function(){
+    if(!isMobile()) toggleDesktop();
+  });
+  if(overlay) overlay.addEventListener('click', closeMobile);
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

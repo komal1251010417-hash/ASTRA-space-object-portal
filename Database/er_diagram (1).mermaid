@@ -1,0 +1,100 @@
+erDiagram
+  operators |o--o{ space_objects : "owns (operator optional)"
+  space_objects |o--o{ space_objects : "fragment parent of (optional)"
+  space_objects ||--o{ orbital_parameters : "has"
+  space_objects ||--o{ tracking_observations : "observed in"
+  space_objects ||--o{ collision_events : "primary in"
+  space_objects ||--o{ collision_events : "secondary in"
+  collision_events ||--o{ risk_assessments : "assessed by"
+  collision_events ||--o{ avoidance_maneuvers : "addressed by"
+  space_objects ||--o{ avoidance_maneuvers : "performs"
+  space_objects ||--o{ removal_missions : "targeted by"
+  operators ||--o{ removal_missions : "conducts"
+
+  operators {
+    int operator_id PK
+    varchar operator_name UK
+    enum operator_type
+    varchar country
+    varchar contact_email
+    timestamp created_at
+  }
+  space_objects {
+    int object_id PK
+    varchar object_code UK
+    varchar object_name
+    enum object_type
+    int operator_id FK "nullable"
+    int parent_object_id FK "nullable, self reference"
+    date launch_date
+    decimal mass_kg
+    enum status
+  }
+  orbital_parameters {
+    int orbit_id PK
+    int object_id FK "UK with epoch_utc"
+    datetime epoch_utc "UK with object_id"
+    decimal semi_major_axis_km
+    decimal eccentricity
+    decimal inclination_deg
+    decimal raan_deg
+    decimal perigee_alt_km "generated"
+    decimal apogee_alt_km "generated"
+    decimal orbital_period_min "generated"
+  }
+  tracking_observations {
+    int observation_id PK
+    int object_id FK "UK with observed_at"
+    datetime observed_at "UK with object_id"
+    decimal latitude_deg
+    decimal longitude_deg
+    decimal altitude_km
+    decimal velocity_kmps
+    varchar sensor_name
+  }
+  collision_events {
+    int event_id PK
+    int primary_object_id FK "UK with secondary and tca; less than secondary"
+    int secondary_object_id FK "UK with primary and tca"
+    datetime predicted_tca "UK with primary and secondary"
+    decimal miss_distance_km
+    decimal relative_velocity_kmps
+    datetime detected_at
+    enum event_status
+  }
+  risk_assessments {
+    int assessment_id PK
+    int event_id FK "UK with assessed_at"
+    datetime assessed_at "UK with event_id"
+    decimal miss_distance_km "input snapshot"
+    decimal relative_velocity_kmps "input snapshot"
+    decimal hours_to_tca "input snapshot"
+    decimal distance_score "generated"
+    decimal velocity_score "generated"
+    decimal time_score "generated"
+    decimal risk_score "generated"
+    varchar risk_level "generated"
+  }
+  avoidance_maneuvers {
+    int maneuver_id PK
+    int event_id FK
+    int object_id FK "manoeuvring object"
+    datetime planned_at
+    decimal delta_v_mps
+    decimal fuel_used_kg
+    enum maneuver_status
+    enum outcome
+    decimal new_miss_distance_km
+    varchar remarks
+  }
+  removal_missions {
+    int mission_id PK
+    varchar mission_name UK
+    int target_object_id FK
+    int operator_id FK
+    enum removal_method
+    date launch_date
+    enum mission_status
+    tinyint progress_percent
+    date completion_date
+  }

@@ -1,0 +1,378 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ obj.object_code }} — {{ obj.object_name }} — KEPLER{% endblock %}
+
+{% block page_title %}{{ obj.object_code }}{% endblock %}
+
+{% macro status_badge(s) %}
+  {% if s == 'In Orbit' %}<span class="kp-badge kp-badge--success">In Orbit</span>
+  {% elif s == 'Decayed' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.1);">Decayed</span>
+  {% elif s == 'Deorbited' %}<span class="kp-badge kp-badge--info">Deorbited</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s or '—' }}</span>{% endif %}
+{% endmacro %}
+
+{% macro type_badge(t) %}
+  {% if t == 'Active Satellite' %}<span class="kp-badge kp-badge--success">{{ t }}</span>
+  {% elif t == 'Debris' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">{{ t }}</span>
+  {% elif t == 'Rocket Body' %}<span class="kp-badge kp-badge--blue">{{ t }}</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ t or '—' }}</span>{% endif %}
+{% endmacro %}
+
+{% macro risk_badge(r) %}
+  {% if r == 'Critical' %}<span class="kp-badge kp-badge--critical">{{ r }}</span>
+  {% elif r == 'High' %}<span class="kp-badge kp-badge--high">{{ r }}</span>
+  {% elif r == 'Medium' %}<span class="kp-badge kp-badge--medium">{{ r }}</span>
+  {% elif r == 'Low' %}<span class="kp-badge kp-badge--low">{{ r }}</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ r or '—' }}</span>{% endif %}
+{% endmacro %}
+
+{% block content %}
+
+{# ── Page header ─────────────────────────────────────────────────────────── #}
+<div class="kp-page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:.4rem;">
+      <h1 class="kp-page-title" style="margin:0;">
+        <span class="kp-mono kp-text-cyan">{{ obj.object_code }}</span>
+        <span style="color:var(--text-muted);font-weight:400;margin:0 6px;">/</span>
+        {{ obj.object_name or 'Unnamed Object' }}
+      </h1>
+      {{ status_badge(obj.status) }}
+      {{ type_badge(obj.object_type) }}
+    </div>
+    <p class="kp-page-sub">
+      Orbital Object Detail
+      {% if obj.country %}&nbsp;·&nbsp; <i class="fa-solid fa-earth-americas" style="font-size:.75rem;"></i> {{ obj.country }}{% endif %}
+      {% if obj.operator_name %}&nbsp;·&nbsp; {{ obj.operator_name }}{% endif %}
+    </p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <a href="{{ url_for('observations.add', obj_id=obj.object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="fa-solid fa-binoculars"></i> Add Observation
+    </a>
+    <a href="{{ url_for('orbits.add', obj_id=obj.object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="fa-solid fa-circle-nodes"></i> Add Orbit
+    </a>
+    <a href="{{ url_for('objects.edit', obj_id=obj.object_id) }}" class="kp-btn kp-btn--primary kp-btn--sm">
+      <i class="fa-solid fa-pen"></i> Edit Object
+    </a>
+  </div>
+</div>
+
+{# ── Top 2-col info grid ──────────────────────────────────────────────────── #}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+
+  {# Object Info card #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-satellite" style="color:var(--cyan);margin-right:6px;"></i>Object Info</span>
+    </div>
+    <div class="kp-card-body">
+      <dl style="display:grid;grid-template-columns:auto 1fr;row-gap:.6rem;column-gap:1rem;margin:0;">
+        <dt class="kp-text-muted" style="font-size:.78rem;white-space:nowrap;">Object ID</dt>
+        <dd class="kp-mono" style="margin:0;font-size:.82rem;">{{ obj.object_id }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Code</dt>
+        <dd class="kp-mono kp-text-cyan" style="margin:0;font-size:.82rem;font-weight:600;">{{ obj.object_code }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Name</dt>
+        <dd style="margin:0;font-size:.85rem;color:var(--text-primary);">{{ obj.object_name or '—' }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Type</dt>
+        <dd style="margin:0;">{{ type_badge(obj.object_type) }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Status</dt>
+        <dd style="margin:0;">{{ status_badge(obj.status) }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Operator</dt>
+        <dd style="margin:0;font-size:.85rem;color:var(--text-primary);">{{ obj.operator_name or '—' }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Country</dt>
+        <dd style="margin:0;font-size:.85rem;color:var(--text-primary);">{{ obj.country or '—' }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Parent Object</dt>
+        <dd style="margin:0;">
+          {% if obj.parent_code %}
+            <span class="kp-mono kp-text-cyan" style="font-size:.82rem;">{{ obj.parent_code }}</span>
+          {% else %}—{% endif %}
+        </dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Launch Date</dt>
+        <dd style="margin:0;font-size:.85rem;color:var(--text-primary);">
+          {{ obj.launch_date | d if obj.launch_date else '—' }}
+        </dd>
+
+        <dt class="kp-text-muted" style="font-size:.78rem;">Mass</dt>
+        <dd class="kp-mono" style="margin:0;font-size:.85rem;">
+          {% if obj.mass_kg is not none and obj.mass_kg != '' %}
+            {{ obj.mass_kg | num }} kg
+          {% else %}—{% endif %}
+        </dd>
+      </dl>
+    </div>
+  </div>
+
+  {# Latest Orbital Elements card #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-circle-nodes" style="color:var(--cyan);margin-right:6px;"></i>Latest Orbital Elements</span>
+      {% if latest_orbit and latest_orbit.epoch_utc %}
+        <span class="kp-text-muted" style="font-size:.7rem;">Epoch: {{ latest_orbit.epoch_utc | dt if latest_orbit.epoch_utc else '—' }}</span>
+      {% endif %}
+    </div>
+    <div class="kp-card-body">
+      {% if latest_orbit %}
+        {% if latest_orbit.orbit_regime %}
+          <div style="margin-bottom:1rem;">
+            <span class="kp-badge kp-badge--blue">{{ latest_orbit.orbit_regime }}</span>
+          </div>
+        {% endif %}
+        <dl style="display:grid;grid-template-columns:auto 1fr;row-gap:.6rem;column-gap:1rem;margin:0;">
+          <dt class="kp-text-muted" style="font-size:.78rem;white-space:nowrap;">Semi-major Axis</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ latest_orbit.semi_major_axis_km | num if latest_orbit.semi_major_axis_km is not none else '—' }} km
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">Eccentricity</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ '%.6f' | format(latest_orbit.eccentricity | float) if latest_orbit.eccentricity is not none else '—' }}
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">Inclination</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ latest_orbit.inclination_deg | num if latest_orbit.inclination_deg is not none else '—' }}°
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">RAAN</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ (latest_orbit.raan_deg | num) if latest_orbit.raan_deg is defined and latest_orbit.raan_deg is not none else '—' }}°
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">Perigee Alt.</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ latest_orbit.perigee_alt_km | num if latest_orbit.perigee_alt_km is not none else '—' }} km
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">Apogee Alt.</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ latest_orbit.apogee_alt_km | num if latest_orbit.apogee_alt_km is not none else '—' }} km
+          </dd>
+
+          <dt class="kp-text-muted" style="font-size:.78rem;">Orbital Period</dt>
+          <dd class="kp-mono" style="margin:0;font-size:.82rem;">
+            {{ latest_orbit.orbital_period_min | num if latest_orbit.orbital_period_min is not none else '—' }} min
+          </dd>
+        </dl>
+      {% else %}
+        <div style="text-align:center;padding:2rem 1rem;">
+          <i class="fa-solid fa-circle-nodes" style="font-size:2rem;color:var(--cyan);opacity:.25;display:block;margin-bottom:.75rem;"></i>
+          <p class="kp-text-muted" style="font-size:.82rem;">No orbital elements on record.</p>
+          <a href="{{ url_for('orbits.add', obj_id=obj.object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm" style="margin-top:.5rem;">
+            <i class="fa-solid fa-plus"></i> Add Orbit
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ── Orbit History ─────────────────────────────────────────────────────────── #}
+<div class="kp-card" style="margin-bottom:1.5rem;">
+  <div class="kp-card-header">
+    <span class="kp-card-title"><i class="fa-solid fa-clock-rotate-left" style="color:var(--cyan);margin-right:6px;"></i>Orbit History</span>
+    <span class="kp-text-muted" style="font-size:.72rem;">Latest 10 entries</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if orbit_history %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Epoch (UTC)</th>
+            <th>Semi-major Axis (km)</th>
+            <th>Eccentricity</th>
+            <th>Incl. (°)</th>
+            <th>RAAN (°)</th>
+            <th>Perigee (km)</th>
+            <th>Apogee (km)</th>
+            <th>Period (min)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for orb in orbit_history[:10] %}
+          <tr>
+            <td class="kp-mono kp-text-cyan" style="font-size:.78rem;">
+              {{ orb.epoch_utc | dt if orb.epoch_utc else '—' }}
+            </td>
+            <td class="kp-mono">{{ orb.semi_major_axis_km | num if orb.semi_major_axis_km is not none else '—' }}</td>
+            <td class="kp-mono">{{ '%.6f' | format(orb.eccentricity | float) if orb.eccentricity is not none else '—' }}</td>
+            <td class="kp-mono">{{ orb.inclination_deg | num if orb.inclination_deg is not none else '—' }}</td>
+            <td class="kp-mono">{{ orb.raan_deg | num if orb.raan_deg is not none else '—' }}</td>
+            <td class="kp-mono">{{ orb.perigee_alt_km | num if orb.perigee_alt_km is not none else '—' }}</td>
+            <td class="kp-mono">{{ orb.apogee_alt_km | num if orb.apogee_alt_km is not none else '—' }}</td>
+            <td class="kp-mono">{{ orb.orbital_period_min | num if orb.orbital_period_min is not none else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:2rem;text-align:center;">
+      <p class="kp-text-muted" style="font-size:.82rem;">No orbit history available.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Tracking Observations ──────────────────────────────────────────────────── #}
+<div class="kp-card" style="margin-bottom:1.5rem;">
+  <div class="kp-card-header">
+    <span class="kp-card-title"><i class="fa-solid fa-binoculars" style="color:var(--cyan);margin-right:6px;"></i>Tracking Observations</span>
+    <span class="kp-text-muted" style="font-size:.72rem;">Latest 10 entries</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if observations %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Observed At</th>
+            <th>Sensor</th>
+            <th>Latitude (°)</th>
+            <th>Longitude (°)</th>
+            <th>Altitude (km)</th>
+            <th>Velocity (km/s)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for obs in observations[:10] %}
+          <tr>
+            <td class="kp-mono kp-text-cyan" style="font-size:.78rem;">
+              {{ obs.observed_at | dt if obs.observed_at else '—' }}
+            </td>
+            <td style="color:var(--text-primary);">{{ obs.sensor_name or '—' }}</td>
+            <td class="kp-mono">{{ obs.latitude_deg | num if obs.latitude_deg is not none else '—' }}</td>
+            <td class="kp-mono">{{ obs.longitude_deg | num if obs.longitude_deg is not none else '—' }}</td>
+            <td class="kp-mono">{{ obs.altitude_km | num if obs.altitude_km is not none else '—' }}</td>
+            <td class="kp-mono">{{ obs.velocity_kmps | num if obs.velocity_kmps is not none else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:2rem;text-align:center;">
+      <p class="kp-text-muted" style="font-size:.82rem;">No tracking observations recorded.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Conjunction Events ────────────────────────────────────────────────────── #}
+<div class="kp-card" style="margin-bottom:1.5rem;">
+  <div class="kp-card-header">
+    <span class="kp-card-title"><i class="fa-solid fa-triangle-exclamation" style="color:var(--cyan);margin-right:6px;"></i>Conjunction Events</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if events %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Event ID</th>
+            <th>Primary</th>
+            <th>Secondary</th>
+            <th>Predicted TCA</th>
+            <th>Miss Distance (km)</th>
+            <th>Risk Level</th>
+            <th>Risk Score</th>
+            <th>Status</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            <td class="kp-mono" style="font-size:.78rem;color:var(--text-muted);">{{ ev.event_id }}</td>
+            <td class="kp-mono kp-text-cyan" style="font-size:.82rem;font-weight:600;">{{ ev.primary_code or '—' }}</td>
+            <td class="kp-mono kp-text-cyan" style="font-size:.82rem;font-weight:600;">{{ ev.secondary_code or '—' }}</td>
+            <td class="kp-mono" style="font-size:.78rem;">{{ ev.predicted_tca | dt if ev.predicted_tca else '—' }}</td>
+            <td class="kp-mono" style="text-align:right;">{{ ev.miss_distance_km | num if ev.miss_distance_km is not none else '—' }}</td>
+            <td>{{ risk_badge(ev.risk_level) }}</td>
+            <td class="kp-mono" style="text-align:right;">
+              {% if ev.risk_score is not none %}
+                {{ ev.risk_score | num }}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if ev.event_status %}
+                <span class="kp-badge kp-badge--secondary">{{ ev.event_status }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('events.detail', event_id=ev.event_id) }}"
+                 class="kp-btn kp-btn--ghost kp-btn--sm">
+                <i class="fa-solid fa-eye"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:2rem;text-align:center;">
+      <i class="fa-solid fa-shield-halved" style="font-size:1.8rem;color:var(--cyan);opacity:.25;display:block;margin-bottom:.6rem;"></i>
+      <p class="kp-text-muted" style="font-size:.82rem;">No conjunction events on record for this object.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{# ── Fragment Objects ──────────────────────────────────────────────────────── #}
+{% if fragments %}
+<div class="kp-card" style="margin-bottom:1.5rem;">
+  <div class="kp-card-header">
+    <span class="kp-card-title"><i class="fa-solid fa-burst" style="color:var(--cyan);margin-right:6px;"></i>Fragment Objects</span>
+    <span class="kp-badge kp-badge--secondary">{{ fragments | length }}</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for frag in fragments %}
+          <tr>
+            <td>
+              <a href="{{ url_for('objects.detail', obj_id=frag.object_id) }}"
+                 class="kp-mono kp-text-cyan" style="text-decoration:none;font-weight:600;">
+                {{ frag.object_code }}
+              </a>
+            </td>
+            <td style="color:var(--text-primary);">{{ frag.object_name or '—' }}</td>
+            <td>{{ type_badge(frag.object_type) }}</td>
+            <td>{{ status_badge(frag.status) }}</td>
+            <td>
+              <a href="{{ url_for('objects.detail', obj_id=frag.object_id) }}"
+                 class="kp-btn kp-btn--ghost kp-btn--sm">
+                <i class="fa-solid fa-eye"></i> View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

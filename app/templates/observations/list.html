@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Observations — {{ obj.object_code }}{% endblock %}
+{% block page_title %}Tracking Observations{% endblock %}
+
+{% block content %}
+<div class="kp-page-header">
+  <div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="{{ url_for('objects.detail', obj_id=obj.object_id) }}" class="kp-text-muted" style="font-size:.8rem;text-decoration:none;">
+        <i class="bi bi-arrow-left"></i> {{ obj.object_code }}
+      </a>
+      <span class="kp-text-muted" style="font-size:.8rem;">/</span>
+      <span class="kp-text-muted" style="font-size:.8rem;">Observations</span>
+    </div>
+    <h1 class="kp-page-title" style="margin-top:4px;">
+      Tracking Observations
+      <span class="kp-text-muted" style="font-size:1rem;font-weight:400;">/ {{ obj.object_code }}</span>
+    </h1>
+  </div>
+  <a href="{{ url_for('observations.add', obj_id=obj.object_id) }}" class="kp-btn kp-btn--primary">
+    <i class="bi bi-plus-lg"></i> Log Observation
+  </a>
+</div>
+
+{# Object info bar #}
+<div class="kp-card" style="margin-bottom:20px;padding:12px 16px;">
+  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <i class="bi bi-circle-half" style="color:#00D9F5;"></i>
+      <span class="kp-mono" style="color:#F1F5F9;font-weight:600;">{{ obj.object_code }}</span>
+    </div>
+    <div class="kp-text-muted" style="font-size:.82rem;">{{ obj.object_name }}</div>
+    <div style="margin-left:auto;">
+      {% if obj.status == 'Active' %}
+        <span class="kp-badge--success">{{ obj.status }}</span>
+      {% elif obj.status == 'Debris' %}
+        <span class="kp-badge--critical">{{ obj.status }}</span>
+      {% else %}
+        <span class="kp-badge--secondary">{{ obj.status or '—' }}</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# Observations table #}
+<div class="kp-card">
+  <div class="kp-card-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <span class="kp-card-title">
+      <i class="bi bi-binoculars-fill" style="color:#00D9F5;"></i> Sensor Observation History
+    </span>
+    <span class="kp-badge--secondary">{{ observations | length }}</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if observations %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Obs ID</th>
+            <th>Observed At (UTC)</th>
+            <th>Latitude (°)</th>
+            <th>Longitude (°)</th>
+            <th>Altitude (km)</th>
+            <th>Velocity (km/s)</th>
+            <th>Sensor Name</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for obs in observations %}
+          <tr>
+            <td class="kp-text-muted kp-mono" style="font-size:.78rem;">{{ loop.index }}</td>
+            <td class="kp-mono" style="font-size:.8rem;color:#00D9F5;">#{{ obs.observation_id }}</td>
+            <td class="kp-mono" style="font-size:.8rem;">{{ obs.observed_at | dt }}</td>
+            <td class="kp-mono" style="font-size:.82rem;">
+              {% if obs.latitude_deg is not none %}
+                {{ "%.4f" | format(obs.latitude_deg | float) }}°
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="kp-mono" style="font-size:.82rem;">
+              {% if obs.longitude_deg is not none %}
+                {{ "%.4f" | format(obs.longitude_deg | float) }}°
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="kp-mono" style="font-size:.82rem;font-weight:600;color:#F1F5F9;">
+              {% if obs.altitude_km is not none %}
+                {{ "%.2f" | format(obs.altitude_km | float) }}
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="kp-mono" style="font-size:.82rem;">
+              {% if obs.velocity_kmps is not none %}
+                {{ "%.3f" | format(obs.velocity_kmps | float) }}
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if obs.sensor_name %}
+                <span class="kp-badge--secondary" style="font-size:.72rem;">
+                  <i class="bi bi-broadcast" style="margin-right:4px;"></i>{{ obs.sensor_name }}
+                </span>
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:60px 24px;text-align:center;">
+      <i class="bi bi-binoculars" style="font-size:2.5rem;color:#1B3048;display:block;margin-bottom:12px;"></i>
+      <div style="font-size:.9rem;color:#94A3B8;margin-bottom:16px;">No tracking observations logged for this object yet.</div>
+      <a href="{{ url_for('observations.add', obj_id=obj.object_id) }}" class="kp-btn kp-btn--primary">
+        <i class="bi bi-plus-lg"></i> Log First Observation
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

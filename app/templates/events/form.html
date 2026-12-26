@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Register Conjunction Event{% endblock %}
+{% block page_title %}Register Event{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title">
+      <i class="bi bi-plus-circle-fill" style="color:var(--cyan);"></i>
+      Register Conjunction Event
+    </h1>
+    <p class="kp-page-sub">Log a new orbital conjunction event between two space objects</p>
+  </div>
+  <a href="{{ url_for('events.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-arrow-left"></i> Back to Events
+  </a>
+</div>
+
+<div style="max-width:720px;">
+  <div class="kp-card kp-form-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-exclamation-triangle" style="color:var(--warning);margin-right:6px;"></i>Event Details</span>
+    </div>
+    <div class="kp-card-body">
+
+      <div style="background:rgba(0,217,245,.07);border:1px solid rgba(0,217,245,.2);border-radius:6px;padding:12px 16px;margin-bottom:20px;font-size:.82rem;color:var(--text-muted);">
+        <i class="bi bi-info-circle" style="color:var(--cyan);margin-right:6px;"></i>
+        Events are created using <span class="kp-mono" style="color:var(--cyan);">sp_register_event</span> which auto-orders the object pair.
+        Both objects must be <strong style="color:#F1F5F9;">In Orbit</strong>.
+      </div>
+
+      <form method="POST" action="{{ url_for('events.add') }}">
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="object_a">
+              Object A <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="object_a" id="object_a" class="kp-select" required>
+              <option value="">— Select primary object —</option>
+              {% for obj in in_orbit_objects %}
+                <option value="{{ obj.object_id }}">
+                  {{ obj.object_code }} — {{ obj.object_name }} [{{ obj.object_type }}]
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="object_b">
+              Object B <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="object_b" id="object_b" class="kp-select" required>
+              <option value="">— Select secondary object —</option>
+              {% for obj in in_orbit_objects %}
+                <option value="{{ obj.object_id }}">
+                  {{ obj.object_code }} — {{ obj.object_name }} [{{ obj.object_type }}]
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="predicted_tca">
+              Predicted TCA <span style="color:var(--critical);">*</span>
+            </label>
+            <input type="datetime-local" name="predicted_tca" id="predicted_tca"
+                   class="kp-input" required>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="detected_at">
+              Detected At <span class="kp-text-muted" style="font-weight:400;">(optional)</span>
+            </label>
+            <input type="datetime-local" name="detected_at" id="detected_at"
+                   class="kp-input">
+          </div>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="miss_distance_km">
+              Miss Distance (km) <span style="color:var(--critical);">*</span>
+            </label>
+            <input type="number" name="miss_distance_km" id="miss_distance_km"
+                   class="kp-input" step="0.001" min="0" max="10000"
+                   placeholder="e.g. 2.500" required>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="relative_velocity_kmps">
+              Relative Velocity (km/s) <span style="color:var(--critical);">*</span>
+            </label>
+            <input type="number" name="relative_velocity_kmps" id="relative_velocity_kmps"
+                   class="kp-input" step="0.0001" min="0" max="20"
+                   placeholder="e.g. 7.5000" required>
+          </div>
+        </div>
+
+        <div class="kp-divider"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <a href="{{ url_for('events.list') }}" class="kp-btn kp-btn--ghost">Cancel</a>
+          <button type="submit" class="kp-btn kp-btn--primary">
+            <i class="bi bi-plus-lg"></i> Register Event
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

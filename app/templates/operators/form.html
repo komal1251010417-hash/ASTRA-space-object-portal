@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} Operator{% endblock %}
+{% block page_title %}{{ action }} Operator{% endblock %}
+
+{% block content %}
+<div class="kp-page-header">
+  <div>
+    <a href="{{ url_for('operators.list') }}" class="kp-text-muted" style="font-size:.8rem;text-decoration:none;">
+      <i class="bi bi-arrow-left"></i> Operators
+    </a>
+    {% if op %}
+    <a href="{{ url_for('operators.detail', op_id=op.operator_id) }}" class="kp-text-muted" style="font-size:.8rem;text-decoration:none;margin-left:8px;">
+      / {{ op.operator_name }}
+    </a>
+    {% endif %}
+    <h1 class="kp-page-title" style="margin-top:4px;">{{ action }} Operator</h1>
+  </div>
+</div>
+
+<div style="max-width:640px;">
+  <form method="post"
+        action="{{ url_for('operators.edit', op_id=op.operator_id) if op else url_for('operators.add') }}"
+        novalidate>
+
+    <div class="kp-form-card">
+      <div class="kp-section-title" style="margin-bottom:16px;">Operator Details</div>
+
+      <div class="kp-form-group">
+        <label class="kp-form-label" for="operator_name">
+          Operator Name <span style="color:#FF4D4F;">*</span>
+        </label>
+        <input type="text" id="operator_name" name="operator_name"
+               class="kp-input"
+               value="{{ op.operator_name if op else '' }}"
+               placeholder="e.g. SpaceX, ESA, JAXA"
+               required>
+      </div>
+
+      <div class="kp-form-group">
+        <label class="kp-form-label" for="operator_type">
+          Operator Type <span style="color:#FF4D4F;">*</span>
+        </label>
+        <select id="operator_type" name="operator_type" class="kp-select" required>
+          <option value="">— Select type —</option>
+          {% for t in op_types %}
+          <option value="{{ t }}" {{ 'selected' if op and op.operator_type == t else '' }}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="kp-form-group">
+        <label class="kp-form-label" for="country">
+          Country <span style="color:#FF4D4F;">*</span>
+        </label>
+        <input type="text" id="country" name="country"
+               class="kp-input"
+               value="{{ op.country if op else '' }}"
+               placeholder="e.g. United States, Germany, Japan"
+               required>
+      </div>
+
+      <div class="kp-form-group">
+        <label class="kp-form-label" for="contact_email">
+          Contact Email <span class="kp-text-muted" style="font-size:.75rem;">(optional)</span>
+        </label>
+        <input type="email" id="contact_email" name="contact_email"
+               class="kp-input"
+               value="{{ op.contact_email if op and op.contact_email else '' }}"
+               placeholder="contact@operator.example">
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button type="submit" class="kp-btn kp-btn--primary">
+        <i class="bi bi-{{ 'floppy' if op else 'plus-lg' }}"></i>
+        {{ action }} Operator
+      </button>
+      {% if op %}
+      <a href="{{ url_for('operators.detail', op_id=op.operator_id) }}" class="kp-btn kp-btn--secondary">
+        <i class="bi bi-x-lg"></i> Cancel
+      </a>
+      {% else %}
+      <a href="{{ url_for('operators.list') }}" class="kp-btn kp-btn--secondary">
+        <i class="bi bi-x-lg"></i> Cancel
+      </a>
+      {% endif %}
+    </div>
+
+  </form>
+</div>
+{% endblock %}

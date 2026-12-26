@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% macro risk_badge(level) %}
+  {% if level == 'Critical' %}<span class="kp-badge kp-badge--critical">Critical</span>
+  {% elif level == 'High' %}<span class="kp-badge kp-badge--high">High</span>
+  {% elif level == 'Medium' %}<span class="kp-badge kp-badge--medium">Medium</span>
+  {% elif level == 'Low' %}<span class="kp-badge kp-badge--low">Low</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">Unassessed</span>{% endif %}
+{% endmacro %}
+
+{% macro event_status_badge(s) %}
+  {% if s == 'Predicted' %}<span class="kp-badge kp-badge--blue">Predicted</span>
+  {% elif s == 'Monitoring' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">Monitoring</span>
+  {% elif s == 'Mitigated' %}<span class="kp-badge kp-badge--success">Mitigated</span>
+  {% elif s == 'Passed' %}<span class="kp-badge kp-badge--secondary">Passed</span>
+  {% elif s == 'Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}Conjunction Events{% endblock %}
+{% block page_title %}Conjunction Events{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title" style="display:flex;align-items:center;gap:10px;">
+      <i class="bi bi-exclamation-triangle-fill" style="color:var(--warning);"></i>
+      Conjunction Events
+      <span class="kp-badge kp-badge--secondary" style="font-size:.78rem;font-weight:600;">{{ events|length }}</span>
+    </h1>
+    <p class="kp-page-sub">Monitor and manage orbital conjunction risk events</p>
+  </div>
+  <a href="{{ url_for('events.add') }}" class="kp-btn kp-btn--primary">
+    <i class="bi bi-plus-lg"></i> Register Event
+  </a>
+</div>
+
+{# Filter Bar #}
+<form method="GET" action="{{ url_for('events.list') }}" class="kp-filter-bar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
+  <div style="position:relative;flex:1;min-width:200px;">
+    <i class="bi bi-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:.82rem;pointer-events:none;"></i>
+    <input type="text" name="q" value="{{ q or '' }}" placeholder="Search object codes…"
+           class="kp-input" style="padding-left:32px;width:100%;box-sizing:border-box;">
+  </div>
+  <select name="status" class="kp-select" style="min-width:140px;">
+    <option value="">All Statuses</option>
+    {% for s in event_statuses %}
+      <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  <select name="risk" class="kp-select" style="min-width:130px;">
+    <option value="">All Risk Levels</option>
+    {% for r in risk_levels %}
+      <option value="{{ r }}" {% if risk_filter == r %}selected{% endif %}>{{ r }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="kp-btn kp-btn--primary kp-btn--sm">
+    <i class="bi bi-funnel-fill"></i> Filter
+  </button>
+  <a href="{{ url_for('events.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-x-lg"></i> Clear
+  </a>
+</form>
+
+{# Table #}
+{% if events %}
+<div class="kp-card">
+  <div class="kp-card-body" style="padding:0;">
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>TCA (UTC)</th>
+            <th>Miss Dist (km)</th>
+            <th>Rel Velocity (km/s)</th>
+            <th>Object Pair</th>
+            <th>Risk Score</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            {# Severity #}
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                {% if ev.risk_level == 'Critical' %}<span class="kp-dot kp-dot--critical"></span>
+                {% elif ev.risk_level == 'High' %}<span class="kp-dot kp-dot--high"></span>
+                {% elif ev.risk_level == 'Medium' %}<span class="kp-dot kp-dot--medium"></span>
+                {% elif ev.risk_level == 'Low' %}<span class="kp-dot kp-dot--low"></span>
+                {% else %}<span class="kp-dot" style="background:var(--text-muted);"></span>{% endif %}
+                {{ risk_badge(ev.risk_level) }}
+              </div>
+            </td>
+            {# TCA #}
+            <td class="kp-mono" style="font-size:.8rem;white-space:nowrap;">
+              {{ ev.predicted_tca | string | truncate(16, true, '') if ev.predicted_tca else '—' }}
+            </td>
+            {# Miss Distance #}
+            <td>
+              {% if ev.miss_distance_km is not none %}
+                {% if ev.miss_distance_km < 1 %}
+                  <span style="color:var(--critical);font-weight:600;" class="kp-mono">{{ "%.3f" | format(ev.miss_distance_km) }}</span>
+                {% elif ev.miss_distance_km < 10 %}
+                  <span style="color:var(--warning);font-weight:600;" class="kp-mono">{{ "%.3f" | format(ev.miss_distance_km) }}</span>
+                {% else %}
+                  <span style="color:var(--success);" class="kp-mono">{{ "%.3f" | format(ev.miss_distance_km) }}</span>
+                {% endif %}
+              {% else %}—{% endif %}
+            </td>
+            {# Rel Velocity #}
+            <td class="kp-mono" style="font-size:.82rem;">
+              {{ "%.4f" | format(ev.relative_velocity_kmps) if ev.relative_velocity_kmps is not none else '—' }}
+            </td>
+            {# Object Pair #}
+            <td>
+              <a href="{{ url_for('events.detail', event_id=ev.event_id) }}" class="kp-mono" style="color:var(--cyan);text-decoration:none;font-size:.82rem;font-weight:600;">
+                {{ ev.primary_code }} / {{ ev.secondary_code }}
+              </a>
+            </td>
+            {# Risk Score #}
+            <td>
+              {% if ev.risk_score is not none %}
+                <div style="display:flex;flex-direction:column;gap:3px;min-width:80px;">
+                  <span class="kp-mono" style="font-size:.8rem;font-weight:600;">{{ "%.1f" | format(ev.risk_score) }}</span>
+                  <div style="height:4px;background:var(--border);border-radius:2px;overflow:hidden;">
+                    <div style="width:{{ [ev.risk_score, 100]|min }}%;height:100%;background:{% if ev.risk_score >= 75 %}var(--critical){% elif ev.risk_score >= 50 %}var(--warning){% elif ev.risk_score >= 25 %}var(--cyan){% else %}var(--success){% endif %};border-radius:2px;"></div>
+                  </div>
+                </div>
+              {% else %}
+                <span class="kp-text-muted">—</span>
+              {% endif %}
+            </td>
+            {# Status #}
+            <td>{{ event_status_badge(ev.event_status) }}</td>
+            {# Actions #}
+            <td>
+              <a href="{{ url_for('events.detail', event_id=ev.event_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+                <i class="bi bi-eye"></i> View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+{# Empty State #}
+<div class="kp-card" style="text-align:center;padding:60px 24px;">
+  <div class="kp-card-body">
+    <i class="bi bi-exclamation-triangle" style="font-size:3rem;color:var(--text-muted);display:block;margin-bottom:12px;"></i>
+    <p class="kp-section-title" style="margin-bottom:6px;">No Conjunction Events Found</p>
+    <p class="kp-text-muted" style="margin-bottom:20px;">
+      {% if q or status_filter or risk_filter %}
+        No events match your current filters. Try adjusting your search criteria.
+      {% else %}
+        No conjunction events have been registered yet.
+      {% endif %}
+    </p>
+    {% if q or status_filter or risk_filter %}
+      <a href="{{ url_for('events.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">Clear Filters</a>
+    {% else %}
+      <a href="{{ url_for('events.add') }}" class="kp-btn kp-btn--primary">
+        <i class="bi bi-plus-lg"></i> Register First Event
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KEPLER — Space Operations & Orbital Risk Management</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰</text></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    /* landing-specific — do not use sidebar layout here */
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #050B16;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      color: #F1F5F9;
+      position: relative;
+    }
+    /* star canvas */
+    #star-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    /* decorative orbital glow rings */
+    .landing-orbit-ring {
+      position: fixed;
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 217, 245, 0.12);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 0;
+      animation: spin linear infinite;
+    }
+    @keyframes spin {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .landing-content {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 40px 20px;
+      max-width: 720px;
+    }
+    .pulse-glow {
+      animation: pulseGlow 3s ease-in-out infinite alternate;
+    }
+    @keyframes pulseGlow {
+      0% { text-shadow: 0 0 25px rgba(0,217,245,0.4); }
+      100% { text-shadow: 0 0 55px rgba(0,217,245,0.85); }
+    }
+  </style>
+</head>
+<body>
+<canvas id="star-canvas"></canvas>
+
+<!-- Ambient orbital rings -->
+<div class="landing-orbit-ring" style="width:520px;height:520px;top:50%;left:50%;animation-duration:45s;"></div>
+<div class="landing-orbit-ring" style="width:800px;height:800px;top:50%;left:50%;animation-duration:80s;animation-direction:reverse;opacity:.6;"></div>
+<div class="landing-orbit-ring" style="width:1150px;height:1150px;top:50%;left:50%;animation-duration:120s;opacity:.35;"></div>
+
+<div class="landing-content">
+  <!-- KEPLER logo -->
+  <div style="margin-bottom:32px;">
+    <div style="font-size:4rem;color:#00D9F5;margin-bottom:8px;">
+      <i class="bi bi-circle-half pulse-glow"></i>
+    </div>
+    <div style="font-size:3.2rem;font-weight:900;color:#F1F5F9;letter-spacing:.14em;line-height:1;">KEPLER</div>
+    <div style="font-size:.85rem;color:#94A3B8;letter-spacing:.25em;text-transform:uppercase;margin-top:12px;font-weight:600;">Space Operations &amp; Orbital Risk Management</div>
+  </div>
+  
+  <p style="color:#94A3B8;font-size:1.05rem;line-height:1.75;margin-bottom:36px;max-width:540px;margin-left:auto;margin-right:auto;">
+    Advanced conjunction event monitoring, collision risk assessment, and debris mitigation management platform.
+  </p>
+  
+  <a href="{{ url_for('dashboard.index') }}" id="launch-btn" style="
+    display:inline-flex;align-items:center;gap:12px;
+    padding:16px 42px;border-radius:8px;
+    background:#00D9F5;color:#050B16;
+    font-size:1.02rem;font-weight:700;letter-spacing:.06em;
+    text-decoration:none;text-transform:uppercase;
+    transition:all .3s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow:0 0 30px rgba(0,217,245,.35);
+  ">
+    <i class="bi bi-rocket-takeoff-fill" style="font-size:1.15rem;"></i>
+    Launch KEPLER
+  </a>
+  
+  <div style="display:flex;gap:12px;justify-content:center;margin-top:44px;flex-wrap:wrap;">
+    <div style="padding:8px 18px;border:1px solid #1B3048;background:rgba(13,25,40,0.7);border-radius:20px;font-size:.78rem;color:#94A3B8;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px);">
+      <i class="bi bi-exclamation-triangle" style="color:#00D9F5;"></i> Conjunction Monitoring
+    </div>
+    <div style="padding:8px 18px;border:1px solid #1B3048;background:rgba(13,25,40,0.7);border-radius:20px;font-size:.78rem;color:#94A3B8;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px);">
+      <i class="bi bi-graph-up" style="color:#00D9F5;"></i> Risk Assessment Engine
+    </div>
+    <div style="padding:8px 18px;border:1px solid #1B3048;background:rgba(13,25,40,0.7);border-radius:20px;font-size:.78rem;color:#94A3B8;display:flex;align-items:center;gap:8px;backdrop-filter:blur(4px);">
+      <i class="bi bi-rocket" style="color:#00D9F5;"></i> Debris Removal Tracking
+    </div>
+  </div>
+</div>
+
+<div style="position:fixed;bottom:22px;left:0;right:0;text-align:center;font-size:.75rem;color:#94A3B8;z-index:1;letter-spacing:.04em;">
+  KEPLER Space Operations Platform &nbsp;•&nbsp; Reference Date: <span style="color:#00D9F5;font-family:monospace;">{{ AS_OF }}</span> &nbsp;•&nbsp; v2.0 Simulated Data
+</div>
+
+<script>
+// Star field animation
+(function() {
+  var c = document.getElementById('star-canvas');
+  var ctx = c.getContext('2d');
+  var stars = [];
+  function resize(){ c.width = window.innerWidth; c.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+
+  for(var i=0; i<240; i++) {
+    stars.push({
+      x: Math.random() * c.width,
+      y: Math.random() * c.height,
+      r: Math.random() * 1.3 + 0.3,
+      a: Math.random(),
+      da: (Math.random() * 0.008 + 0.002) * (Math.random() > 0.5 ? 1 : -1)
+    });
+  }
+
+  function drawStars() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    for(var i=0; i<stars.length; i++) {
+      var s = stars[i];
+      s.a += s.da;
+      if(s.a <= 0.05) { s.a = 0.05; s.da = -s.da; }
+      else if(s.a >= 0.95) { s.a = 0.95; s.da = -s.da; }
+
+      ctx.globalAlpha = s.a;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(drawStars);
+  }
+  drawStars();
+
+  // Button hover glow
+  var btn = document.getElementById('launch-btn');
+  if(btn) {
+    btn.addEventListener('mouseover', function(){
+      this.style.boxShadow = '0 0 50px rgba(0,217,245,.75)';
+      this.style.transform = 'translateY(-2px)';
+    });
+    btn.addEventListener('mouseout', function(){
+      this.style.boxShadow = '0 0 30px rgba(0,217,245,.35)';
+      this.style.transform = '';
+    });
+  }
+})();
+</script>
+</body>
+</html>

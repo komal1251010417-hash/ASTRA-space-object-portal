@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block title %}Plan Avoidance Maneuver{% endblock %}
+{% block page_title %}Plan Maneuver{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title">
+      <i class="bi bi-plus-circle-fill" style="color:var(--cyan);"></i>
+      Plan Avoidance Maneuver
+    </h1>
+    <p class="kp-page-sub">Create a new orbital avoidance maneuver for a conjunction event</p>
+  </div>
+  <a href="{{ url_for('maneuvers.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-arrow-left"></i> Back to Maneuvers
+  </a>
+</div>
+
+<div style="max-width:720px;">
+  <div class="kp-card kp-form-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-arrow-repeat" style="color:var(--cyan);margin-right:6px;"></i>Maneuver Parameters</span>
+    </div>
+    <div class="kp-card-body">
+      <form method="POST" action="{{ url_for('maneuvers.add') }}">
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="event_id">
+              Conjunction Event <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="event_id" id="event_id" class="kp-select" required>
+              <option value="">— Select event —</option>
+              {% for e in open_events %}
+                <option value="{{ e.event_id }}" {% if request.args.get('event_id')|int == e.event_id %}selected{% endif %}>
+                  #{{ e.event_id }}: {{ e.primary_code }} / {{ e.secondary_code }}
+                  {% if e.predicted_tca %} — TCA: {{ e.predicted_tca | string | truncate(16, true, '') }}{% endif %}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="object_id">
+              Maneuvering Object <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="object_id" id="object_id" class="kp-select" required>
+              <option value="">— Select satellite —</option>
+              {% for sat in active_sats %}
+                <option value="{{ sat.object_id }}">
+                  {{ sat.object_code }} — {{ sat.object_name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="planned_at">
+            Planned Execution Time <span style="color:var(--critical);">*</span>
+          </label>
+          <input type="datetime-local" name="planned_at" id="planned_at"
+                 class="kp-input" required>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="delta_v_mps">
+              Delta-V (m/s) <span style="color:var(--critical);">*</span>
+            </label>
+            <input type="number" name="delta_v_mps" id="delta_v_mps"
+                   class="kp-input" step="0.0001" min="0"
+                   placeholder="e.g. 0.5000" required>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="fuel_used_kg">
+              Fuel Used (kg) <span class="kp-text-muted" style="font-weight:400;">(optional)</span>
+            </label>
+            <input type="number" name="fuel_used_kg" id="fuel_used_kg"
+                   class="kp-input" step="0.001" min="0"
+                   placeholder="e.g. 1.200">
+          </div>
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="maneuver_status">
+            Initial Status <span style="color:var(--critical);">*</span>
+          </label>
+          <select name="maneuver_status" id="maneuver_status" class="kp-select" required>
+            {% for s in maneuver_statuses %}
+              <option value="{{ s }}" {% if s == 'Planned' %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="remarks">
+            Remarks <span class="kp-text-muted" style="font-weight:400;">(optional)</span>
+          </label>
+          <textarea name="remarks" id="remarks" class="kp-textarea"
+                    rows="3" placeholder="Additional notes or justification for this maneuver…"></textarea>
+        </div>
+
+        <div class="kp-divider"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <a href="{{ url_for('maneuvers.list') }}" class="kp-btn kp-btn--ghost">Cancel</a>
+          <button type="submit" class="kp-btn kp-btn--primary">
+            <i class="bi bi-plus-lg"></i> Plan Maneuver
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

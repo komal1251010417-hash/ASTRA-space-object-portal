@@ -1,0 +1,284 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if action == 'Add' %}Register Object — KEPLER{% else %}Edit Object — {{ obj.object_code }} — KEPLER{% endif %}{% endblock %}
+{% block page_title %}{% if action == 'Add' %}Register Object{% else %}Edit Object{% endif %}{% endblock %}
+
+{% block content %}
+
+{# ── Page header ─────────────────────────────────────────────────────────── #}
+<div class="kp-page-header">
+  <div>
+    {% if action == 'Add' %}
+      <h1 class="kp-page-title">Register Object</h1>
+      <p class="kp-page-sub">Add a new space object to the KEPLER catalog</p>
+    {% else %}
+      <h1 class="kp-page-title">
+        Edit Status &mdash;
+        <span class="kp-mono kp-text-cyan">{{ obj.object_code }}</span>
+      </h1>
+      <p class="kp-page-sub">Update status for {{ obj.object_name or obj.object_code }}</p>
+    {% endif %}
+  </div>
+  <div>
+    {% if action == 'Add' %}
+      <a href="{{ url_for('objects.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+        <i class="fa-solid fa-xmark"></i> Cancel
+      </a>
+    {% else %}
+      <a href="{{ url_for('objects.detail', obj_id=obj.object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+        <i class="fa-solid fa-xmark"></i> Cancel
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+{# ══════════════════════════════════════════════════════════════════════════
+   ADD FORM
+   ══════════════════════════════════════════════════════════════════════════ #}
+{% if action == 'Add' %}
+<form method="POST" action="{{ url_for('objects.add') }}" novalidate>
+
+  {# Object Identity #}
+  <div class="kp-form-card" style="margin-bottom:1.25rem;">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-satellite" style="color:var(--cyan);margin-right:6px;"></i>Object Identity</span>
+    </div>
+    <div class="kp-card-body">
+
+      <div class="kp-form-row">
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="object_code">
+            Object Code <span style="color:var(--critical);">*</span>
+          </label>
+          <input
+            type="text"
+            id="object_code"
+            name="object_code"
+            class="kp-input kp-mono"
+            placeholder="e.g. COSMOS-2251"
+            value="{{ obj.object_code if obj else '' }}"
+            required
+            autocomplete="off"
+            style="font-weight:600;"
+          >
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="object_name">Object Name</label>
+          <input
+            type="text"
+            id="object_name"
+            name="object_name"
+            class="kp-input"
+            placeholder="e.g. Cosmos 2251"
+            value="{{ obj.object_name if obj else '' }}"
+            autocomplete="off"
+          >
+        </div>
+      </div>
+
+      <div class="kp-form-row">
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="object_type">
+            Object Type <span style="color:var(--critical);">*</span>
+          </label>
+          <select id="object_type" name="object_type" class="kp-select" required>
+            <option value="">— Select Type —</option>
+            {% for ot in object_types %}
+              <option value="{{ ot }}" {% if obj and obj.object_type == ot %}selected{% endif %}>{{ ot }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="status">
+            Status <span style="color:var(--critical);">*</span>
+          </label>
+          <select id="status" name="status" class="kp-select" required>
+            <option value="">— Select Status —</option>
+            {% for st in statuses %}
+              <option value="{{ st }}" {% if obj and obj.status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# Ownership & Lineage #}
+  <div class="kp-form-card" style="margin-bottom:1.25rem;">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-building" style="color:var(--cyan);margin-right:6px;"></i>Ownership &amp; Lineage</span>
+    </div>
+    <div class="kp-card-body">
+
+      <div class="kp-form-row">
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="operator_id">Operator</label>
+          <select id="operator_id" name="operator_id" class="kp-select">
+            <option value="">— None —</option>
+            {% for op in operators %}
+              <option value="{{ op.operator_id }}"
+                {% if obj and obj.operator_id == op.operator_id %}selected{% endif %}>
+                {{ op.operator_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="parent_object_id">Parent Object</label>
+          <select id="parent_object_id" name="parent_object_id" class="kp-select">
+            <option value="">— None —</option>
+            {% for po in all_objects %}
+              <option value="{{ po.object_id }}"
+                {% if obj and obj.parent_object_id == po.object_id %}selected{% endif %}>
+                {{ po.object_code }}{% if po.object_name %} — {{ po.object_name }}{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# Physical Characteristics #}
+  <div class="kp-form-card" style="margin-bottom:1.5rem;">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-weight-hanging" style="color:var(--cyan);margin-right:6px;"></i>Physical Characteristics</span>
+    </div>
+    <div class="kp-card-body">
+
+      <div class="kp-form-row">
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="launch_date">Launch Date</label>
+          <input
+            type="date"
+            id="launch_date"
+            name="launch_date"
+            class="kp-input"
+            value="{{ obj.launch_date if obj and obj.launch_date else '' }}"
+          >
+        </div>
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="mass_kg">Mass (kg)</label>
+          <input
+            type="number"
+            id="mass_kg"
+            name="mass_kg"
+            class="kp-input kp-mono"
+            placeholder="e.g. 950"
+            step="0.01"
+            min="0"
+            value="{{ obj.mass_kg if obj and obj.mass_kg is not none else '' }}"
+          >
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  {# Form actions #}
+  <div style="display:flex;gap:10px;align-items:center;">
+    <button type="submit" class="kp-btn kp-btn--primary">
+      <i class="fa-solid fa-floppy-disk"></i> Register Object
+    </button>
+    <a href="{{ url_for('objects.list') }}" class="kp-btn kp-btn--ghost">Cancel</a>
+  </div>
+
+</form>
+
+{# ══════════════════════════════════════════════════════════════════════════
+   EDIT STATUS FORM
+   ══════════════════════════════════════════════════════════════════════════ #}
+{% elif action == 'EditStatus' %}
+
+{# Read-only object info box #}
+<div class="kp-card" style="margin-bottom:1.25rem;border-color:rgba(0,217,245,.18);">
+  <div class="kp-card-header">
+    <span class="kp-card-title" style="color:var(--text-muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;">Object Reference</span>
+  </div>
+  <div class="kp-card-body">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem 1.5rem;">
+
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Code</div>
+        <div class="kp-mono kp-text-cyan" style="font-weight:600;">{{ obj.object_code }}</div>
+      </div>
+
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Name</div>
+        <div style="color:var(--text-primary);">{{ obj.object_name or '—' }}</div>
+      </div>
+
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Type</div>
+        <div style="color:var(--text-primary);">{{ obj.object_type or '—' }}</div>
+      </div>
+
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Current Status</div>
+        <div>
+          {% if obj.status == 'In Orbit' %}<span class="kp-badge kp-badge--success">In Orbit</span>
+          {% elif obj.status == 'Decayed' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;border-color:rgba(245,166,35,.3);background:rgba(245,166,35,.1);">Decayed</span>
+          {% elif obj.status == 'Deorbited' %}<span class="kp-badge kp-badge--info">Deorbited</span>
+          {% else %}<span class="kp-badge kp-badge--secondary">{{ obj.status or '—' }}</span>{% endif %}
+        </div>
+      </div>
+
+      {% if obj.operator_name %}
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Operator</div>
+        <div style="color:var(--text-primary);">{{ obj.operator_name }}</div>
+      </div>
+      {% endif %}
+
+      {% if obj.country %}
+      <div>
+        <div class="kp-text-muted" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.2rem;">Country</div>
+        <div style="color:var(--text-primary);">{{ obj.country }}</div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+
+{# Status update form #}
+<form method="POST" action="{{ url_for('objects.edit', obj_id=obj.object_id) }}" novalidate>
+
+  <div class="kp-form-card" style="margin-bottom:1.5rem;">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="fa-solid fa-toggle-on" style="color:var(--cyan);margin-right:6px;"></i>Update Status</span>
+    </div>
+    <div class="kp-card-body">
+
+      <div class="kp-form-group" style="max-width:320px;">
+        <label class="kp-form-label" for="status">
+          New Status <span style="color:var(--critical);">*</span>
+        </label>
+        <select id="status" name="status" class="kp-select" required>
+          <option value="">— Select Status —</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if obj and obj.status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;align-items:center;">
+    <button type="submit" class="kp-btn kp-btn--primary">
+      <i class="fa-solid fa-floppy-disk"></i> Save Status
+    </button>
+    <a href="{{ url_for('objects.detail', obj_id=obj.object_id) }}" class="kp-btn kp-btn--ghost">Cancel</a>
+  </div>
+
+</form>
+
+{% endif %}
+{% endblock %}

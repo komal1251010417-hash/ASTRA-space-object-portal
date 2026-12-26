@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+
+{% macro mission_status(s) %}
+  {% if s=='Proposed' %}<span class="kp-badge kp-badge--secondary">Proposed</span>
+  {% elif s=='Approved' %}<span class="kp-badge kp-badge--blue">Approved</span>
+  {% elif s=='In Progress' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">In Progress</span>
+  {% elif s=='Completed' %}<span class="kp-badge kp-badge--success">Completed</span>
+  {% elif s=='Failed' %}<span class="kp-badge kp-badge--critical">Failed</span>
+  {% elif s=='Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}{{ mission.mission_name }}{% endblock %}
+{% block page_title %}Mission Detail{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+  <div>
+    <h1 class="kp-page-title" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <i class="bi bi-rocket-takeoff-fill" style="color:var(--cyan);"></i>
+      {{ mission.mission_name }}
+      {{ mission_status(mission.mission_status) }}
+    </h1>
+    <p class="kp-page-sub">Debris removal and deorbit mission overview</p>
+  </div>
+  <div style="display:flex;gap:8px;">
+    {% if mission.target_object_id %}
+    <a href="{{ url_for('objects.detail', obj_id=mission.target_object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="bi bi-circle-half"></i> View Target
+    </a>
+    {% endif %}
+    <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="bi bi-arrow-left"></i> Back to Missions
+    </a>
+  </div>
+</div>
+
+{# 2-column grid #}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+
+  {# Col 1: Mission Details Card #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-info-circle" style="color:var(--cyan);margin-right:6px;"></i>Mission Details</span>
+    </div>
+    <div class="kp-card-body">
+      <table style="width:100%;border-collapse:collapse;font-size:.82rem;">
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;width:40%;">Mission ID</td>
+          <td class="kp-mono" style="color:var(--cyan);font-weight:600;">#{{ mission.mission_id }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Mission Name</td>
+          <td style="color:#F1F5F9;font-weight:600;">{{ mission.mission_name }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Operator</td>
+          <td style="color:#F1F5F9;">{{ mission.operator_name or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Removal Method</td>
+          <td style="color:#F1F5F9;">{{ mission.removal_method or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Launch Date</td>
+          <td class="kp-mono" style="font-size:.8rem;">{{ mission.launch_date or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Completion Date</td>
+          <td class="kp-mono" style="font-size:.8rem;">{{ mission.completion_date or '—' }}</td>
+        </tr>
+        <tr>
+          <td style="color:var(--text-muted);padding:6px 0;">Status</td>
+          <td>{{ mission_status(mission.mission_status) }}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  {# Col 2: Progress & Action Forms #}
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    
+    {# Progress Card #}
+    <div class="kp-card">
+      <div class="kp-card-header">
+        <span class="kp-card-title"><i class="bi bi-speedometer2" style="color:var(--cyan);margin-right:6px;"></i>Mission Progress</span>
+      </div>
+      <div class="kp-card-body" style="text-align:center;padding:20px 24px;">
+        <div style="font-size:3rem;font-weight:800;color:{% if mission.progress_percent and mission.progress_percent == 100 %}var(--success){% elif mission.progress_percent and mission.progress_percent > 50 %}var(--cyan){% else %}var(--blue){% endif %};line-height:1;" class="kp-mono">
+          {{ mission.progress_percent|int if mission.progress_percent is not none else 0 }}%
+        </div>
+        <div style="margin:16px 0 12px;height:8px;background:var(--border);border-radius:4px;overflow:hidden;">
+          <div style="width:{{ mission.progress_percent|int if mission.progress_percent is not none else 0 }}%;height:100%;background:{% if mission.progress_percent and mission.progress_percent == 100 %}var(--success){% elif mission.progress_percent and mission.progress_percent > 50 %}var(--cyan){% else %}var(--blue){% endif %};border-radius:4px;transition:width .4s ease;"></div>
+        </div>
+        <div>{{ mission_status(mission.mission_status) }}</div>
+      </div>
+    </div>
+
+    {# Complete Mission Form (if In Progress) #}
+    {% if mission.mission_status == 'In Progress' %}
+    <div class="kp-card">
+      <div class="kp-card-header">
+        <span class="kp-card-title"><i class="bi bi-check-circle" style="color:var(--success);margin-right:6px;"></i>Complete Mission</span>
+      </div>
+      <div class="kp-card-body">
+        <form method="POST" action="{{ url_for('missions.complete', mission_id=mission.mission_id) }}">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="completion_date">Completion Date</label>
+            <input type="date" name="completion_date" id="completion_date" class="kp-input" style="width:100%;">
+          </div>
+          <button type="submit" class="kp-btn kp-btn--primary" style="width:100%;margin-top:8px;">
+            <i class="bi bi-check-lg"></i> Mark Completed
+          </button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+{# Target Object Info Card #}
+<div class="kp-card">
+  <div class="kp-card-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <span class="kp-card-title"><i class="bi bi-bullseye" style="color:var(--cyan);margin-right:6px;"></i>Target Object Information</span>
+    {% if mission.target_object_id %}
+    <a href="{{ url_for('objects.detail', obj_id=mission.target_object_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+      <i class="bi bi-arrow-right"></i> Object Details
+    </a>
+    {% endif %}
+  </div>
+  <div class="kp-card-body">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;">
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Target Code</span>
+        <div class="kp-mono" style="font-size:.9rem;font-weight:700;color:var(--cyan);margin-top:4px;">
+          {{ mission.target_code or '—' }}
+        </div>
+      </div>
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Target Name</span>
+        <div style="font-size:.85rem;color:#F1F5F9;font-weight:600;margin-top:4px;">
+          {{ mission.target_name or '—' }}
+        </div>
+      </div>
+      <div>
+        <span style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;">Target Type</span>
+        <div class="kp-mono" style="font-size:.82rem;color:#F1F5F9;margin-top:4px;">
+          {{ mission.target_type or '—' }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

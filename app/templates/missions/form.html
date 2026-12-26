@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block title %}Create Removal Mission{% endblock %}
+{% block page_title %}Create Mission{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title">
+      <i class="bi bi-plus-circle-fill" style="color:var(--cyan);"></i>
+      Create Removal Mission
+    </h1>
+    <p class="kp-page-sub">Plan and initiate a new active debris removal mission</p>
+  </div>
+  <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-arrow-left"></i> Back to Missions
+  </a>
+</div>
+
+<div style="max-width:720px;">
+  <div class="kp-card kp-form-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-rocket-takeoff" style="color:var(--cyan);margin-right:6px;"></i>Mission Configuration</span>
+    </div>
+    <div class="kp-card-body">
+      <form method="POST" action="{{ url_for('missions.add') }}">
+
+        <div class="kp-form-group">
+          <label class="kp-form-label" for="mission_name">
+            Mission Name <span style="color:var(--critical);">*</span>
+          </label>
+          <input type="text" name="mission_name" id="mission_name" class="kp-input"
+                 placeholder="e.g. ADR-ENVISAT-01" required>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="target_object_id">
+              Target Object <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="target_object_id" id="target_object_id" class="kp-select" required>
+              <option value="">— Select target debris/satellite —</option>
+              {% for t in targets %}
+                <option value="{{ t.object_id }}">
+                  {{ t.object_code }} — {{ t.object_name }} [{{ t.object_type }}]
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="operator_id">
+              Lead Operator <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="operator_id" id="operator_id" class="kp-select" required>
+              <option value="">— Select operator organization —</option>
+              {% for op in operators %}
+                <option value="{{ op.operator_id }}">{{ op.operator_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="removal_method">
+              Removal Method <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="removal_method" id="removal_method" class="kp-select" required>
+              <option value="">— Select method —</option>
+              {% for rm in removal_methods %}
+                <option value="{{ rm }}">{{ rm }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="launch_date">
+              Launch Date <span class="kp-text-muted" style="font-weight:400;">(optional)</span>
+            </label>
+            <input type="date" name="launch_date" id="launch_date" class="kp-input">
+          </div>
+        </div>
+
+        <div class="kp-form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="mission_status">
+              Initial Status <span style="color:var(--critical);">*</span>
+            </label>
+            <select name="mission_status" id="mission_status" class="kp-select" required>
+              {% for s in mission_statuses %}
+                <option value="{{ s }}" {% if s == 'Proposed' %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="kp-form-group">
+            <label class="kp-form-label" for="progress_percent">
+              Initial Progress (%)
+            </label>
+            <input type="number" name="progress_percent" id="progress_percent" class="kp-input"
+                   min="0" max="100" value="0">
+          </div>
+        </div>
+
+        <div class="kp-divider"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost">Cancel</a>
+          <button type="submit" class="kp-btn kp-btn--primary">
+            <i class="bi bi-rocket-takeoff"></i> Create Mission
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% macro mission_status(s) %}
+  {% if s=='Proposed' %}<span class="kp-badge kp-badge--secondary">Proposed</span>
+  {% elif s=='Approved' %}<span class="kp-badge kp-badge--blue">Approved</span>
+  {% elif s=='In Progress' %}<span class="kp-badge kp-badge--warning" style="color:#F5A623;">In Progress</span>
+  {% elif s=='Completed' %}<span class="kp-badge kp-badge--success">Completed</span>
+  {% elif s=='Failed' %}<span class="kp-badge kp-badge--critical">Failed</span>
+  {% elif s=='Cancelled' %}<span class="kp-badge kp-badge--secondary">Cancelled</span>
+  {% else %}<span class="kp-badge kp-badge--secondary">{{ s }}</span>{% endif %}
+{% endmacro %}
+
+{% block title %}Removal Missions{% endblock %}
+{% block page_title %}Missions{% endblock %}
+
+{% block content %}
+<div class="kp-page-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+  <div>
+    <h1 class="kp-page-title">
+      <i class="bi bi-rocket-takeoff-fill" style="color:var(--cyan);"></i>
+      Removal Missions
+      <span class="kp-badge kp-badge--secondary" style="font-size:.78rem;font-weight:600;">{{ missions|length }}</span>
+    </h1>
+    <p class="kp-page-sub">Track active debris removal and deorbit missions</p>
+  </div>
+  <a href="{{ url_for('missions.add') }}" class="kp-btn kp-btn--primary">
+    <i class="bi bi-plus-lg"></i> Create Mission
+  </a>
+</div>
+
+{# Filter Bar #}
+<form method="GET" action="{{ url_for('missions.list') }}" class="kp-filter-bar" style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+  <select name="status" class="kp-select" style="min-width:160px;" onchange="this.form.submit()">
+    <option value="">All Statuses</option>
+    {% for s in mission_statuses %}
+      <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+    {% endfor %}
+  </select>
+  {% if status_filter %}
+  <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+    <i class="bi bi-x-lg"></i> Clear
+  </a>
+  {% endif %}
+</form>
+
+{% if missions %}
+<div class="kp-card">
+  <div class="kp-card-body" style="padding:0;">
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Mission Name</th>
+            <th>Target Object</th>
+            <th>Method</th>
+            <th>Operator</th>
+            <th>Launch Date</th>
+            <th>Progress</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in missions %}
+          <tr>
+            <td>
+              <a href="{{ url_for('missions.detail', mission_id=m.mission_id) }}" style="color:var(--cyan);text-decoration:none;font-weight:600;font-size:.85rem;">
+                {{ m.mission_name }}
+              </a>
+            </td>
+            <td>
+              <div>
+                <span class="kp-mono" style="font-size:.8rem;color:#F1F5F9;font-weight:600;">{{ m.target_code or '—' }}</span>
+                {% if m.target_name %}
+                  <div style="font-size:.74rem;color:var(--text-muted);margin-top:1px;">{{ m.target_name }}</div>
+                {% endif %}
+              </div>
+            </td>
+            <td style="font-size:.82rem;color:#F1F5F9;">{{ m.removal_method or '—' }}</td>
+            <td style="font-size:.82rem;color:var(--text-muted);">{{ m.operator_name or '—' }}</td>
+            <td class="kp-mono" style="font-size:.8rem;white-space:nowrap;">{{ m.launch_date or '—' }}</td>
+            <td>
+              <div style="display:flex;flex-direction:column;gap:3px;min-width:90px;">
+                <div style="display:flex;justify-content:space-between;font-size:.74rem;">
+                  <span class="kp-mono" style="font-weight:600;color:{% if m.progress_percent and m.progress_percent == 100 %}var(--success){% elif m.progress_percent and m.progress_percent > 50 %}var(--cyan){% else %}#F1F5F9{% endif %};">
+                    {{ m.progress_percent|int if m.progress_percent is not none else 0 }}%
+                  </span>
+                </div>
+                <div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+                  <div style="width:{{ m.progress_percent|int if m.progress_percent is not none else 0 }}%;height:100%;background:{% if m.progress_percent and m.progress_percent == 100 %}var(--success){% elif m.progress_percent and m.progress_percent > 50 %}var(--cyan){% else %}var(--blue){% endif %};border-radius:3px;transition:width .3s;"></div>
+                </div>
+              </div>
+            </td>
+            <td>{{ mission_status(m.mission_status) }}</td>
+            <td>
+              <a href="{{ url_for('missions.detail', mission_id=m.mission_id) }}" class="kp-btn kp-btn--ghost kp-btn--sm">
+                <i class="bi bi-eye"></i> View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="kp-card" style="text-align:center;padding:60px 24px;">
+  <div class="kp-card-body">
+    <i class="bi bi-rocket-takeoff" style="font-size:3rem;color:var(--text-muted);display:block;margin-bottom:12px;opacity:.5;"></i>
+    <p class="kp-section-title" style="margin-bottom:6px;">No Missions Found</p>
+    <p class="kp-text-muted" style="margin-bottom:20px;">
+      {% if status_filter %}No missions match the selected status.
+      {% else %}No removal missions have been created yet.{% endif %}
+    </p>
+    {% if status_filter %}
+      <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">Clear Filter</a>
+    {% else %}
+      <a href="{{ url_for('missions.add') }}" class="kp-btn kp-btn--primary">
+        <i class="bi bi-plus-lg"></i> Create First Mission
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

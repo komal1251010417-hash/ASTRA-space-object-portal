@@ -1,0 +1,780 @@
+{% extends 'base.html' %}
+{% block title %}Overview{% endblock %}
+{% block page_title %}Mission Control Overview{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ── Dashboard-specific overrides ── */
+.db-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.db-grid-middle {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr 1.3fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.db-grid-bottom {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+#orbital-canvas-wrap {
+  height: 340px;
+  position: relative;
+}
+#orbital-canvas-wrap canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+.orbital-controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 2;
+}
+.db-chart-sm {
+  height: 140px;
+}
+.db-conj-table td,
+.db-conj-table th {
+  font-size: .76rem;
+  padding: 7px 10px;
+}
+@media (max-width: 1200px) {
+  .db-grid-middle { grid-template-columns: 1fr 1fr; }
+  .db-kpi-grid    { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 900px) {
+  .db-grid-middle { grid-template-columns: 1fr; }
+  .db-grid-bottom { grid-template-columns: 1fr; }
+  .db-kpi-grid    { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ─────────────────────────────────────────────────
+   A. ALERT BANNER
+───────────────────────────────────────────────── #}
+{% if critical_events %}
+<div class="kp-alert-banner">
+  <div class="kp-alert-banner-label">
+    <i class="bi bi-exclamation-octagon-fill"></i>
+    CRITICAL ALERTS ({{ critical_events|length }})
+  </div>
+  {% for ev in critical_events[:3] %}
+  <a href="{{ url_for('events.detail', event_id=ev.event_id) }}"
+     class="kp-alert-item kp-alert--{{ ev.risk_level|lower if ev.risk_level else 'critical' }}"
+     style="text-decoration:none;">
+    {{ ev.primary_code }} / {{ ev.secondary_code }} —
+    TCA in {% if ev.predicted_tca %}{{ ev.predicted_tca | dt }}{% else %}—{% endif %}
+    <span class="kp-badge kp-badge--{{ ev.risk_level|lower if ev.risk_level else 'critical' }}"
+          style="margin-left:6px;">{{ ev.risk_level or 'UNASSESSED' }}</span>
+  </a>
+  {% endfor %}
+  {% if critical_events|length > 3 %}
+  <a href="{{ url_for('events.list', risk='Critical') }}"
+     class="kp-btn kp-btn--ghost kp-btn--sm"
+     style="margin-left:auto;white-space:nowrap;">View All Alerts →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{# ─────────────────────────────────────────────────
+   B. KPI GRID — 8 cards / 4 columns
+───────────────────────────────────────────────── #}
+<div class="db-kpi-grid">
+
+  <div class="kp-kpi-card kp-kpi--cyan">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Total Objects</span>
+      <div class="kp-kpi-icon"><i class="bi bi-circle-half"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.total_objects or 0 }}</div>
+    <div class="kp-kpi-sub">{{ kpis.objects_in_orbit or 0 }} In Orbit</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--success">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Active Satellites</span>
+      <div class="kp-kpi-icon"><i class="bi bi-broadcast"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.active_satellites or 0 }}</div>
+    <div class="kp-kpi-sub">In Operations</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--warning">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Debris Objects</span>
+      <div class="kp-kpi-icon"><i class="bi bi-collection"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.debris_in_orbit or 0 }}</div>
+    <div class="kp-kpi-sub">Tracked</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--blue">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Conjunctions</span>
+      <div class="kp-kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.open_events or 0 }}</div>
+    <div class="kp-kpi-sub">{{ kpis.unassessed_open_events or 0 }} Unassessed</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--critical">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Critical</span>
+      <div class="kp-kpi-icon"><i class="bi bi-radioactive"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.critical_open_events or 0 }}</div>
+    <div class="kp-kpi-sub">Requiring Action</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--warning">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Maneuvers</span>
+      <div class="kp-kpi-icon"><i class="bi bi-arrow-repeat"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.pending_maneuvers or 0 }}</div>
+    <div class="kp-kpi-sub">Pending</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--blue">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">Missions</span>
+      <div class="kp-kpi-icon"><i class="bi bi-rocket-takeoff-fill"></i></div>
+    </div>
+    <div class="kp-kpi-value">{{ kpis.missions_in_progress or 0 }}</div>
+    <div class="kp-kpi-sub">{{ kpis.missions_completed or 0 }} Completed</div>
+  </div>
+
+  <div class="kp-kpi-card kp-kpi--success">
+    <div class="kp-kpi-header">
+      <span class="kp-kpi-label">System Status</span>
+      <div class="kp-kpi-icon"><i class="bi bi-shield-check"></i></div>
+    </div>
+    <div class="kp-kpi-value" style="font-size:1rem;margin-top:4px;">NOMINAL</div>
+    <div class="kp-kpi-sub">All Systems Go</div>
+  </div>
+
+</div>{# /db-kpi-grid #}
+
+{# ─────────────────────────────────────────────────
+   C. MIDDLE ROW — 3 columns
+───────────────────────────────────────────────── #}
+<div class="db-grid-middle">
+
+  {# Col 1 — Orbital Visualization #}
+  <div class="kp-card" style="padding:0;overflow:hidden;">
+    <div class="kp-card-header" style="padding:10px 14px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="kp-card-title">ORBITAL VIEW</span>
+        <i class="bi bi-info-circle"
+           style="font-size:.7rem;color:#94A3B8;"
+           title="Simulated orbital positions based on project data"></i>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:.68rem;color:#94A3B8;">SIMULATED</span>
+        <div class="kp-sys-health" style="font-size:.65rem;padding:2px 7px;">
+          <span class="kp-dot kp-dot--low"></span> LEO
+        </div>
+      </div>
+    </div>
+    <div id="orbital-canvas-wrap">
+      <canvas id="orbital-canvas"
+              data-satellites="{{ kpis.active_satellites or 5 }}"
+              data-debris="{{ kpis.debris_in_orbit or 8 }}"></canvas>
+      <div class="orbital-legend">
+        <div class="orbital-legend-item">
+          <span style="width:8px;height:8px;border-radius:50%;background:#00D9F5;display:inline-block;"></span>
+          Satellites
+        </div>
+        <div class="orbital-legend-item">
+          <span style="width:8px;height:8px;border-radius:50%;background:#F5A623;display:inline-block;"></span>
+          Debris
+        </div>
+        <div class="orbital-legend-item">
+          <span style="width:8px;height:8px;border-radius:50%;background:#94A3B8;display:inline-block;"></span>
+          Inactive
+        </div>
+        <div class="orbital-legend-item">
+          <span style="width:16px;height:1px;background:#1B3048;display:inline-block;vertical-align:middle;"></span>
+          Orbital Path
+        </div>
+      </div>
+      <div class="orbital-controls">
+        <button class="kp-btn kp-btn--ghost kp-btn--sm"
+                onclick="resetOrbitalView()"
+                title="Focus Earth"
+                style="font-size:.68rem;">
+          <i class="bi bi-bullseye"></i> Focus Earth
+        </button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;padding:6px 14px;border-top:1px solid #1B3048;font-size:.68rem;color:#94A3B8;">
+      <i class="bi bi-info-circle"></i>
+      Orbital paths are simulated for visualization — not real-time tracking data
+    </div>
+  </div>
+
+  {# Col 2 — Today's Operations timeline #}
+  <div class="kp-card" style="padding:0;overflow:hidden;display:flex;flex-direction:column;">
+    <div class="kp-card-header" style="padding:10px 14px;">
+      <span class="kp-card-title">TODAY'S OPERATIONS</span>
+      <span style="font-size:.68rem;color:#94A3B8;">{{ AS_OF }}</span>
+    </div>
+    <div class="kp-card-body" style="overflow-y:auto;flex:1;padding:0 14px;">
+      <ul style="list-style:none;padding:0;margin:0;">
+
+        {% for m in pending_maneuvers[:4] %}
+        <li class="kp-tl-item">
+          <span class="kp-tl-time">{{ m.planned_at | dt if m.planned_at else '—' }}</span>
+          <span class="kp-tl-dot kp-dot--{{ 'low' if m.maneuver_status == 'Executed' else ('medium' if m.maneuver_status == 'Approved' else 'high') }}"
+                style="margin-top:5px;"></span>
+          <div>
+            <div class="kp-tl-title">{{ m.object_code }} — Maneuver #{{ m.maneuver_id }}</div>
+            <div class="kp-tl-sub">ΔV {{ m.delta_v_mps | round(1) }} m/s
+              <span class="kp-badge kp-badge--{{ 'info' if m.maneuver_status == 'Approved' else ('success' if m.maneuver_status == 'Executed' else 'secondary') }}"
+                    style="margin-left:4px;">{{ m.maneuver_status }}</span>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+
+        {% for ev in upcoming_events[:4] %}
+        <li class="kp-tl-item">
+          <span class="kp-tl-time">{{ ev.predicted_tca | dt if ev.predicted_tca else '—' }}</span>
+          <span class="kp-tl-dot kp-dot--{{ ev.risk_level|lower if ev.risk_level else 'medium' }}"
+                style="margin-top:5px;"></span>
+          <div>
+            <div class="kp-tl-title">{{ ev.primary_code }} / {{ ev.secondary_code }}</div>
+            <div class="kp-tl-sub">{{ ev.miss_distance_km | round(3) }} km miss distance
+              <span class="kp-badge kp-badge--{{ ev.risk_level|lower if ev.risk_level else 'secondary' }}"
+                    style="margin-left:4px;">{{ ev.risk_level or 'Unassessed' }}</span>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+
+        {% if not pending_maneuvers and not upcoming_events %}
+        <li style="padding:20px 0;text-align:center;color:#94A3B8;font-size:.78rem;">
+          <i class="bi bi-check-circle" style="display:block;font-size:1.5rem;margin-bottom:6px;color:#10CFA0;"></i>
+          No pending operations
+        </li>
+        {% endif %}
+
+      </ul>
+    </div>
+    <div style="padding:8px 14px;border-top:1px solid #1B3048;">
+      <a href="{{ url_for('events.list') }}"
+         class="kp-btn kp-btn--ghost kp-btn--sm"
+         style="width:100%;justify-content:center;">View Full Timeline →</a>
+    </div>
+  </div>
+
+  {# Col 3 — Risk Distribution donut + Trend line #}
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <div class="kp-card" style="padding:0;overflow:hidden;">
+      <div class="kp-card-header" style="padding:10px 14px;">
+        <span class="kp-card-title">RISK DISTRIBUTION</span>
+      </div>
+      <div class="kp-card-body" style="display:flex;align-items:center;gap:14px;padding:14px;">
+        <canvas id="riskChart" style="max-width:110px;max-height:110px;"></canvas>
+        <div id="risk-legend" style="font-size:.7rem;display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+
+    <div class="kp-card" style="padding:0;overflow:hidden;">
+      <div class="kp-card-header" style="padding:10px 14px;">
+        <span class="kp-card-title">CONJUNCTION TREND (7D)</span>
+      </div>
+      <div class="kp-card-body" style="padding:12px 14px;">
+        <canvas id="trendChart" class="db-chart-sm"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+</div>{# /db-grid-middle #}
+
+{# ─────────────────────────────────────────────────
+   D. BOTTOM ROW — 2 columns
+───────────────────────────────────────────────── #}
+<div class="db-grid-bottom">
+
+  {# Col 1 — Upcoming Conjunctions table #}
+  <div class="kp-card" style="padding:0;overflow:hidden;">
+    <div class="kp-card-header" style="padding:10px 14px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="kp-card-title">UPCOMING CONJUNCTIONS</span>
+        {% if kpis.critical_open_events %}
+        <span class="kp-badge kp-badge--critical">{{ kpis.critical_open_events }} Critical</span>
+        {% endif %}
+      </div>
+      <a href="{{ url_for('events.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">View All →</a>
+    </div>
+
+    <div class="kp-table-wrap" style="border:none;border-radius:0;">
+      <table class="kp-table db-conj-table">
+        <thead>
+          <tr>
+            <th>Severity</th>
+            <th>TCA (UTC)</th>
+            <th>Miss Dist (km)</th>
+            <th>Object Pair</th>
+            <th>Risk Score</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in upcoming_events[:8] %}
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="kp-dot kp-dot--{{ ev.risk_level|lower if ev.risk_level else 'medium' }}"></span>
+                <span class="kp-badge kp-badge--{{ ev.risk_level|lower if ev.risk_level else 'secondary' }}">
+                  {{ ev.risk_level or '—' }}
+                </span>
+              </div>
+            </td>
+            <td class="kp-mono">{{ ev.predicted_tca | dt if ev.predicted_tca else '—' }}</td>
+            <td>
+              <span style="color:{% if ev.miss_distance_km and ev.miss_distance_km < 1 %}#FF4D5A{% elif ev.miss_distance_km and ev.miss_distance_km < 10 %}#F5A623{% else %}#10CFA0{% endif %};">
+                {{ '%.3f' | format(ev.miss_distance_km | float) if ev.miss_distance_km else '—' }}
+              </span>
+            </td>
+            <td>
+              <a href="{{ url_for('events.detail', event_id=ev.event_id) }}"
+                 class="kp-text-cyan"
+                 style="text-decoration:none;font-family:monospace;font-size:.75rem;">
+                {{ ev.primary_code }} / {{ ev.secondary_code }}
+              </a>
+            </td>
+            <td>
+              {% if ev.risk_score %}
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-weight:600;font-size:.78rem;">{{ '%.1f' | format(ev.risk_score | float) }}</span>
+                <div style="flex:1;height:4px;background:#1B3048;border-radius:2px;min-width:40px;">
+                  <div style="height:4px;border-radius:2px;width:{{ [ev.risk_score|float, 100]|min }}%;
+                    background:{% if ev.risk_score|float >= 75 %}#FF4D5A{% elif ev.risk_score|float >= 50 %}#F5A623{% elif ev.risk_score|float >= 25 %}#EAB308{% else %}#10CFA0{% endif %};">
+                  </div>
+                </div>
+              </div>
+              {% else %}—{% endif %}
+            </td>
+            <td><span class="kp-badge kp-badge--info">{{ ev.event_status }}</span></td>
+            <td>
+              <a href="{{ url_for('events.detail', event_id=ev.event_id) }}"
+                 class="kp-btn kp-btn--ghost kp-btn--sm">Monitor</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" style="text-align:center;padding:24px;color:#94A3B8;font-size:.8rem;">
+              <i class="bi bi-check-circle" style="color:#10CFA0;display:block;font-size:1.5rem;margin-bottom:6px;"></i>
+              No upcoming conjunction events within 7 days
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if upcoming_events %}
+    <div style="padding:8px 14px;border-top:1px solid #1B3048;display:flex;gap:12px;font-size:.68rem;color:#94A3B8;">
+      <span><span class="kp-dot kp-dot--critical" style="margin-right:4px;"></span>Critical &lt; 1 km</span>
+      <span><span class="kp-dot kp-dot--high"     style="margin-right:4px;"></span>High &lt; 10 km</span>
+      <span><span class="kp-dot kp-dot--medium"   style="margin-right:4px;"></span>Medium &lt; 25 km</span>
+      <span><span class="kp-dot kp-dot--low"      style="margin-right:4px;"></span>Low ≥ 25 km</span>
+    </div>
+    {% endif %}
+  </div>{# /conjunctions card #}
+
+  {# Col 2 — Object Type Distribution + Active Missions #}
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <div class="kp-card" style="padding:0;overflow:hidden;">
+      <div class="kp-card-header" style="padding:10px 14px;">
+        <span class="kp-card-title">OBJECT TYPE DISTRIBUTION</span>
+      </div>
+      <div class="kp-card-body" style="padding:14px;">
+        <canvas id="typeChart" style="height:160px;"></canvas>
+      </div>
+    </div>
+
+    <div class="kp-card" style="padding:0;overflow:hidden;">
+      <div class="kp-card-header" style="padding:10px 14px;">
+        <span class="kp-card-title">ACTIVE MISSIONS</span>
+        <a href="{{ url_for('missions.list') }}" class="kp-btn kp-btn--ghost kp-btn--sm">All →</a>
+      </div>
+      <div class="kp-card-body" style="padding:0;">
+        {% for m in active_missions[:4] %}
+        <div style="padding:10px 14px;border-bottom:1px solid rgba(27,48,72,.4);display:flex;align-items:center;gap:10px;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:.78rem;font-weight:500;color:#F1F5F9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              {{ m.mission_name }}
+            </div>
+            <div style="font-size:.68rem;color:#94A3B8;">
+              Target: <span class="kp-mono">{{ m.target_code }}</span>
+            </div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <div style="font-size:.7rem;color:#00D9F5;margin-bottom:3px;">{{ m.progress_percent | int }}%</div>
+            <div style="width:60px;height:4px;background:#1B3048;border-radius:2px;">
+              <div style="height:4px;border-radius:2px;width:{{ m.progress_percent | int }}%;background:#00D9F5;"></div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div style="padding:20px;text-align:center;color:#94A3B8;font-size:.78rem;">No active missions</div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>{# /col-2 bottom #}
+
+</div>{# /db-grid-bottom #}
+
+{% endblock %}
+
+{# ═══════════════════════════════════════════════════
+   SCRIPTS — Charts + Orbital Canvas
+═══════════════════════════════════════════════════ #}
+{% block scripts %}
+<script>
+/* ── Pass server data to JS ── */
+const riskData = {{ risk_dist | tojson }};
+const trendData = {{ event_trends | tojson }};
+const typeData  = {{ obj_dist | tojson }};
+
+/* ── Chart.js global defaults (dark theme) ── */
+Chart.defaults.color         = '#94A3B8';
+Chart.defaults.borderColor   = '#1B3048';
+Chart.defaults.font.family   = "'Segoe UI', system-ui, sans-serif";
+Chart.defaults.font.size     = 11;
+
+/* ────────────────────────────────────────────────
+   1. RISK DISTRIBUTION — Doughnut
+──────────────────────────────────────────────── */
+(function () {
+  const canvas = document.getElementById('riskChart');
+  if (!canvas) return;
+
+  const colorMap = {
+    'Critical': '#FF4D5A',
+    'High':     '#F5A623',
+    'Medium':   '#EAB308',
+    'Low':      '#10CFA0',
+  };
+
+  const labels = riskData.map(d => d.risk_level);
+  const counts = riskData.map(d => d.cnt);
+  const colors = labels.map(l => colorMap[l] || '#94A3B8');
+
+  const chart = new Chart(canvas, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data:            counts,
+        backgroundColor: colors,
+        borderColor:     colors,
+        borderWidth:     1,
+        hoverOffset:     4,
+      }],
+    },
+    options: {
+      cutout:       '70%',
+      responsive:   true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed}`,
+          },
+        },
+      },
+    },
+  });
+
+  /* Build custom legend */
+  const legend = document.getElementById('risk-legend');
+  if (legend) {
+    labels.forEach((lbl, i) => {
+      const total = counts.reduce((a, b) => a + b, 0) || 1;
+      const pct   = Math.round((counts[i] / total) * 100);
+      const item  = document.createElement('div');
+      item.style.cssText = 'display:flex;align-items:center;gap:6px;';
+      item.innerHTML = `
+        <span style="width:8px;height:8px;border-radius:50%;background:${colors[i]};flex-shrink:0;display:inline-block;"></span>
+        <span style="color:#F1F5F9;font-weight:600;">${counts[i]}</span>
+        <span style="color:#94A3B8;">${lbl} (${pct}%)</span>
+      `;
+      legend.appendChild(item);
+    });
+  }
+})();
+
+/* ────────────────────────────────────────────────
+   2. CONJUNCTION TREND — Line (7-day)
+──────────────────────────────────────────────── */
+(function () {
+  const canvas = document.getElementById('trendChart');
+  if (!canvas) return;
+
+  const labels = trendData.map(d => d.mon);
+  const counts = trendData.map(d => d.cnt);
+
+  new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label:           'Conjunctions',
+        data:            counts,
+        borderColor:     '#00D9F5',
+        backgroundColor: 'rgba(0,217,245,.08)',
+        borderWidth:     2,
+        pointBackgroundColor: '#00D9F5',
+        pointRadius:     3,
+        pointHoverRadius: 5,
+        tension:         0.35,
+        fill:            true,
+      }],
+    },
+    options: {
+      responsive:          true,
+      maintainAspectRatio: false,
+      animation:           { duration: 600 },
+      plugins: {
+        legend: { display: false },
+        tooltip: { mode: 'index', intersect: false },
+      },
+      scales: {
+        x: {
+          grid:  { color: 'rgba(27,48,72,.6)' },
+          ticks: { maxRotation: 0, font: { size: 9 } },
+        },
+        y: {
+          beginAtZero: true,
+          grid:  { color: 'rgba(27,48,72,.6)' },
+          ticks: {
+            stepSize: 1,
+            font: { size: 9 },
+          },
+        },
+      },
+    },
+  });
+})();
+
+/* ────────────────────────────────────────────────
+   3. OBJECT TYPE DISTRIBUTION — Grouped Bar
+──────────────────────────────────────────────── */
+(function () {
+  const canvas = document.getElementById('typeChart');
+  if (!canvas) return;
+
+  const labels = typeData.map(d => d.object_type);
+  const palette = ['#00D9F5', '#F5A623', '#94A3B8', '#318BFF', '#10CFA0', '#8B5CF6'];
+
+  /* Single count series */
+  const datasets = [{
+    label:           'Objects',
+    data:            typeData.map(d => d.cnt),
+    backgroundColor: typeData.map((_, i) => palette[i % palette.length] + 'CC'),
+    borderColor:     typeData.map((_, i) => palette[i % palette.length]),
+    borderWidth:     1,
+    borderRadius:    2,
+  }];
+
+  new Chart(canvas, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive:          true,
+      maintainAspectRatio: false,
+      animation:           { duration: 600 },
+      plugins: {
+        legend: {
+          display:  true,
+          position: 'top',
+          labels:   { boxWidth: 10, padding: 10, font: { size: 9 } },
+        },
+        tooltip: { mode: 'index', intersect: false },
+      },
+      scales: {
+        x: {
+          grid:  { display: false },
+          ticks: { font: { size: 9 } },
+        },
+        y: {
+          beginAtZero: true,
+          grid:        { color: 'rgba(27,48,72,.6)' },
+          ticks:       { stepSize: 1, font: { size: 9 } },
+        },
+      },
+    },
+  });
+})();
+
+/* ════════════════════════════════════════════════
+   ORBITAL CANVAS — 60fps 2D animation
+════════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('orbital-canvas');
+  if (!canvas) return;
+
+  const ctx       = canvas.getContext('2d');
+  const nSats     = parseInt(canvas.dataset.satellites, 10) || 5;
+  const nDebris   = parseInt(canvas.dataset.debris, 10)     || 8;
+  const nInactive = Math.max(1, Math.round(nSats * 0.2));
+
+  /* Orbital ring definitions — radius as fraction of shortest dim */
+  const RINGS = [
+    { r: 0.18, speed: 0.00060 },   // LEO-1
+    { r: 0.26, speed: 0.00042 },   // LEO-2
+    { r: 0.34, speed: 0.00030 },   // LEO-3
+    { r: 0.44, speed: 0.00020 },   // MEO
+    { r: 0.54, speed: 0.00013 },   // GEO approach
+  ];
+
+  /* ── Seed deterministic random objects on rings ── */
+  function mkObj(ringIdx, color, size) {
+    const ring  = RINGS[ringIdx % RINGS.length];
+    const angle = Math.random() * Math.PI * 2;
+    return {
+      ring,
+      angle,
+      speed: ring.speed * (0.85 + Math.random() * 0.3),
+      color,
+      size:  size || 2.5,
+      glow:  color,
+    };
+  }
+
+  const objects = [];
+  for (let i = 0; i < nSats;     i++) objects.push(mkObj(i % RINGS.length, '#00D9F5', 3));
+  for (let i = 0; i < nDebris;   i++) objects.push(mkObj((i + 1) % RINGS.length, '#F5A623', 2));
+  for (let i = 0; i < nInactive; i++) objects.push(mkObj((i + 2) % RINGS.length, '#94A3B8', 2));
+
+  /* ── Resize helper ── */
+  function resize() {
+    const wrap  = canvas.parentElement;
+    canvas.width  = wrap.clientWidth  || 400;
+    canvas.height = wrap.clientHeight || 340;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  /* ── Star field (static, seeded) ── */
+  const STARS = Array.from({ length: 80 }, () => ({
+    x:  Math.random(),
+    y:  Math.random(),
+    r:  Math.random() * 1.1 + 0.3,
+    a:  Math.random() * 0.6 + 0.2,
+  }));
+
+  /* ── Draw frame ── */
+  function draw(ts) {
+    const W  = canvas.width;
+    const H  = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const sc = Math.min(W, H) / 2;   /* scale factor */
+
+    ctx.clearRect(0, 0, W, H);
+
+    /* Background */
+    ctx.fillStyle = '#050B16';
+    ctx.fillRect(0, 0, W, H);
+
+    /* Stars */
+    STARS.forEach(s => {
+      ctx.beginPath();
+      ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(241,245,249,${s.a})`;
+      ctx.fill();
+    });
+
+    /* Orbital rings */
+    RINGS.forEach(ring => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, ring.r * sc, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(27,48,72,.55)';
+      ctx.lineWidth   = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    /* Earth glow */
+    const earthR   = sc * 0.10;
+    const earthGrad = ctx.createRadialGradient(cx, cy, earthR * 0.3, cx, cy, earthR * 1.6);
+    earthGrad.addColorStop(0, 'rgba(49,139,255,0.18)');
+    earthGrad.addColorStop(1, 'rgba(49,139,255,0)');
+    ctx.beginPath();
+    ctx.arc(cx, cy, earthR * 1.6, 0, Math.PI * 2);
+    ctx.fillStyle = earthGrad;
+    ctx.fill();
+
+    /* Earth body */
+    const grad = ctx.createRadialGradient(cx - earthR * 0.3, cy - earthR * 0.3, earthR * 0.1, cx, cy, earthR);
+    grad.addColorStop(0, '#1A5FB4');
+    grad.addColorStop(0.5, '#0D3A6E');
+    grad.addColorStop(1, '#050B16');
+    ctx.beginPath();
+    ctx.arc(cx, cy, earthR, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(49,139,255,.4)';
+    ctx.lineWidth   = 1.2;
+    ctx.stroke();
+
+    /* Objects */
+    objects.forEach(obj => {
+      obj.angle += obj.speed;
+      const ox = cx + Math.cos(obj.angle) * obj.ring.r * sc;
+      const oy = cy + Math.sin(obj.angle) * obj.ring.r * sc;
+
+      /* Glow */
+      const glowG = ctx.createRadialGradient(ox, oy, 0, ox, oy, obj.size * 3);
+      glowG.addColorStop(0, obj.color + '88');
+      glowG.addColorStop(1, obj.color + '00');
+      ctx.beginPath();
+      ctx.arc(ox, oy, obj.size * 3, 0, Math.PI * 2);
+      ctx.fillStyle = glowG;
+      ctx.fill();
+
+      /* Dot */
+      ctx.beginPath();
+      ctx.arc(ox, oy, obj.size, 0, Math.PI * 2);
+      ctx.fillStyle = obj.color;
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  requestAnimationFrame(draw);
+
+  /* ── Public reset ── */
+  window.resetOrbitalView = function () {
+    objects.forEach(obj => {
+      obj.angle = Math.random() * Math.PI * 2;
+    });
+  };
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block title %}{{ op.operator_name }}{% endblock %}
+{% block page_title %}{{ op.operator_name }}{% endblock %}
+
+{% block content %}
+{# Page header #}
+<div class="kp-page-header">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+    <div>
+      <a href="{{ url_for('operators.list') }}" class="kp-text-muted" style="font-size:.8rem;text-decoration:none;">
+        <i class="bi bi-arrow-left"></i> Operators
+      </a>
+      <h1 class="kp-page-title" style="margin-top:4px;">{{ op.operator_name }}</h1>
+    </div>
+    {% if op.operator_type %}
+    <span class="kp-badge--blue" style="font-size:.78rem;">{{ op.operator_type }}</span>
+    {% endif %}
+  </div>
+  <a href="{{ url_for('operators.edit', op_id=op.operator_id) }}" class="kp-btn kp-btn--secondary">
+    <i class="bi bi-pencil"></i> Edit Operator
+  </a>
+</div>
+
+{# 2-column info grid #}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
+
+  {# Operator Info #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-building" style="color:#00D9F5;"></i> Operator Info</span>
+    </div>
+    <div class="kp-card-body">
+      <dl style="display:grid;grid-template-columns:140px 1fr;gap:10px 16px;margin:0;">
+        <dt class="kp-text-muted" style="font-size:.8rem;">ID</dt>
+        <dd class="kp-mono" style="margin:0;font-size:.82rem;">{{ op.operator_id }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.8rem;">Name</dt>
+        <dd style="margin:0;font-weight:600;color:#F1F5F9;">{{ op.operator_name }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.8rem;">Type</dt>
+        <dd style="margin:0;">{{ op.operator_type or '—' }}</dd>
+
+        <dt class="kp-text-muted" style="font-size:.8rem;">Country</dt>
+        <dd style="margin:0;">
+          <i class="bi bi-geo-alt" style="color:#94A3B8;font-size:.8rem;"></i>
+          {{ op.country or '—' }}
+        </dd>
+
+        <dt class="kp-text-muted" style="font-size:.8rem;">Email</dt>
+        <dd style="margin:0;">
+          {% if op.contact_email %}
+            <a href="mailto:{{ op.contact_email }}" class="kp-text-cyan" style="text-decoration:none;">{{ op.contact_email }}</a>
+          {% else %}
+            <span class="kp-text-muted">—</span>
+          {% endif %}
+        </dd>
+
+        <dt class="kp-text-muted" style="font-size:.8rem;">Registered</dt>
+        <dd class="kp-mono" style="margin:0;font-size:.82rem;">{{ op.created_at | d }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  {# Risk Summary #}
+  <div class="kp-card">
+    <div class="kp-card-header">
+      <span class="kp-card-title"><i class="bi bi-shield-exclamation" style="color:#00D9F5;"></i> Risk Summary</span>
+    </div>
+    <div class="kp-card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div style="background:#050B16;border:1px solid #1B3048;border-radius:8px;padding:16px;text-align:center;">
+          <div style="font-size:1.8rem;font-weight:700;color:#F1F5F9;" class="kp-mono">
+            {{ risk.objects_owned if risk else '—' }}
+          </div>
+          <div style="font-size:.72rem;color:#94A3B8;margin-top:4px;text-transform:uppercase;letter-spacing:.06em;">Objects Owned</div>
+        </div>
+        <div style="background:#050B16;border:1px solid #1B3048;border-radius:8px;padding:16px;text-align:center;">
+          <div style="font-size:1.8rem;font-weight:700;color:#00D9F5;" class="kp-mono">
+            {{ risk.open_events if risk else '—' }}
+          </div>
+          <div style="font-size:.72rem;color:#94A3B8;margin-top:4px;text-transform:uppercase;letter-spacing:.06em;">Open Events</div>
+        </div>
+        <div style="background:#050B16;border:1px solid #1B3048;border-radius:8px;padding:16px;text-align:center;">
+          <div style="font-size:1.8rem;font-weight:700;" class="kp-mono"
+               style="color:{{ '#FF4D4F' if (risk and risk.critical_open_events and risk.critical_open_events > 0) else '#94A3B8' }};">
+            {% if risk and risk.critical_open_events and risk.critical_open_events > 0 %}
+              <span style="color:#FF4D4F;">{{ risk.critical_open_events }}</span>
+            {% else %}
+              <span class="kp-text-muted">{{ risk.critical_open_events if risk else '—' }}</span>
+            {% endif %}
+          </div>
+          <div style="font-size:.72rem;color:#94A3B8;margin-top:4px;text-transform:uppercase;letter-spacing:.06em;">Critical Events</div>
+        </div>
+        <div style="background:#050B16;border:1px solid #1B3048;border-radius:8px;padding:16px;text-align:center;">
+          <div class="kp-mono" style="font-size:1.8rem;font-weight:700;">
+            {% if risk and risk.high_open_events and risk.high_open_events > 0 %}
+              <span style="color:#FFB020;">{{ risk.high_open_events }}</span>
+            {% else %}
+              <span class="kp-text-muted">{{ risk.high_open_events if risk else '—' }}</span>
+            {% endif %}
+          </div>
+          <div style="font-size:.72rem;color:#94A3B8;margin-top:4px;text-transform:uppercase;letter-spacing:.06em;">High Events</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{# Objects table #}
+<div class="kp-card">
+  <div class="kp-card-header" style="display:flex;align-items:center;justify-content:space-between;">
+    <span class="kp-card-title"><i class="bi bi-circle-half" style="color:#00D9F5;"></i> Space Objects</span>
+    <span class="kp-badge--secondary">{{ objects | length }}</span>
+  </div>
+  <div class="kp-card-body" style="padding:0;">
+    {% if objects %}
+    <div class="kp-table-wrap">
+      <table class="kp-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Launch Date</th>
+            <th>Mass (kg)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for o in objects %}
+          <tr>
+            <td>
+              <a href="{{ url_for('objects.detail', obj_id=o.object_id) }}" class="kp-text-cyan kp-mono" style="text-decoration:none;font-size:.82rem;">
+                {{ o.object_code }}
+              </a>
+            </td>
+            <td style="font-weight:500;color:#F1F5F9;">{{ o.object_name }}</td>
+            <td><span class="kp-badge--info" style="font-size:.72rem;">{{ o.object_type or '—' }}</span></td>
+            <td>
+              {% if o.status == 'Active' %}
+                <span class="kp-badge--success">{{ o.status }}</span>
+              {% elif o.status == 'Debris' %}
+                <span class="kp-badge--critical">{{ o.status }}</span>
+              {% elif o.status == 'Inactive' %}
+                <span class="kp-badge--secondary">{{ o.status }}</span>
+              {% else %}
+                <span class="kp-badge--secondary">{{ o.status or '—' }}</span>
+              {% endif %}
+            </td>
+            <td class="kp-mono" style="font-size:.82rem;color:#94A3B8;">{{ o.launch_date | d }}</td>
+            <td class="kp-mono" style="font-size:.82rem;color:#94A3B8;">{{ o.mass_kg | num(1) if o.mass_kg else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div style="padding:40px 24px;text-align:center;color:#94A3B8;font-size:.85rem;">
+      <i class="bi bi-circle-half" style="font-size:2rem;display:block;margin-bottom:8px;color:#1B3048;"></i>
+      No space objects registered to this operator.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
